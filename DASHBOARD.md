@@ -16,7 +16,7 @@ The release installer is `Deep-Risk-Setup.exe`. It installs two components: a de
 The control center offers three actions:
 
 - **Open Dashboard** starts the local service and opens Signal City in your browser.
-- **Check for Updates** checks the latest GitHub Release, downloads its installer, and starts the normal guided update. Your settings and account history stay in place.
+- **Check for Updates** checks the latest GitHub Release, downloads and applies it automatically, then reopens the control center. Windows may ask you to approve the update. Your settings and account history stay in place.
 - **Uninstall Deep-Risk** starts the Windows uninstaller. It removes the application and preserves your settings, API keys, account data, and logs.
 
 Runtime state, logs, watchlist, and the local `.env` are stored under `%APPDATA%\DeepRisk`, separate from program files.
