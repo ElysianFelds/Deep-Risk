@@ -1,5 +1,6 @@
 """A friendly cyberpunk dashboard for Deep-Risk's existing signal and risk engine."""
 import html
+import io
 import json
 import os
 import time
