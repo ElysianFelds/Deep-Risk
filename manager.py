@@ -96,7 +96,7 @@ def run_dashboard_session():
     except Exception as exc:
         try:
             with log_path.open("a", encoding="utf-8") as log:
-                log.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {type(exc).__name__}: {exc}\\n")
+                log.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {type(exc).__name__}: {exc}\n")
         except OSError:
             pass
     finally:
