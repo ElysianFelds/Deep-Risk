@@ -339,7 +339,7 @@ def menu_setup_api_keys():
 def menu_import_fidelity():
     header("IMPORT FIDELITY TRADE HISTORY")
     print("Reads a Fidelity account history CSV export and backfills your")
-    print("REAL trade dates into state.json, so PDT day-trade counting")
+    print("REAL trade dates into state.json, so same-day round-trip counting")
     print("reflects what actually happened rather than starting from zero.")
     print()
     print("This does NOT set your account equity — Fidelity's 'Cash Balance'")
@@ -393,7 +393,7 @@ def menu_import_fidelity():
 
     state = state_store.load()
     day_trades_now = state_store.day_trade_count_last_5_sessions(state)
-    print(f"\nCurrent day-trade count in the rolling PDT window: {day_trades_now}")
+    print(f"\nCurrent logged same-day round trips in the rolling window: {day_trades_now}")
     if config.ACCOUNT_TYPE == "margin" and config.DAY_TRADE_GUARD_ENABLED and day_trades_now >= config.PDT_MAX_DAY_TRADES_PER_5_DAYS:
         print("WARNING: at or over your configured day-trade count guard.")
         print("Another same-day round trip will be blocked by this profile.")
@@ -466,7 +466,7 @@ HOW EACH MENU OPTION WORKS
 9. IMPORT FIDELITY TRADE HISTORY
    Reads a Fidelity account history CSV export (Accounts > History >
    Download) and backfills your real trade dates into state.json.
-   This is what makes the PDT day-trade count trustworthy from day
+   This is what makes the same-day round-trip count trustworthy from day
    one instead of only counting trades you log going forward. It
    detects genuine same-day round trips versus sells that closed a
    position opened before the file's coverage window, and reports
