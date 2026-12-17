@@ -169,9 +169,12 @@ def menu_edit_watchlist():
 
 
 def menu_view_config():
-    header("CURRENT RISK CONFIG (edit config.py to change)")
+    header("CURRENT RISK CONFIG")
     print(f"Account type:              {config.ACCOUNT_TYPE}")
-    print(f"PDT threshold:             ${config.PDT_THRESHOLD:,.0f}")
+    print(f"Day-trade count guard:     {'ON' if config.DAY_TRADE_GUARD_ENABLED else 'OFF (default)'}")
+    if config.DAY_TRADE_GUARD_ENABLED:
+        print(f"Guard equity threshold:    ${config.PDT_THRESHOLD:,.0f}")
+        print(f"Guard round-trip limit:    {config.PDT_MAX_DAY_TRADES_PER_5_DAYS}")
     print(f"Risk per trade:            {config.RISK_PER_TRADE_PCT:.1%}")
     print(f"Max daily loss:            {config.MAX_DAILY_LOSS_PCT:.1%}")
     print(f"Max drawdown from peak:    {config.MAX_DRAWDOWN_FROM_PEAK_PCT:.1%}")
@@ -391,9 +394,9 @@ def menu_import_fidelity():
     state = state_store.load()
     day_trades_now = state_store.day_trade_count_last_5_sessions(state)
     print(f"\nCurrent day-trade count in the rolling PDT window: {day_trades_now}")
-    if config.ACCOUNT_TYPE == "margin" and day_trades_now >= config.PDT_MAX_DAY_TRADES_PER_5_DAYS:
-        print("WARNING: at or over the PDT day-trade limit for a margin account")
-        print("under $25,000 equity. New day trades will be BLOCKED by the risk engine.")
+    if config.ACCOUNT_TYPE == "margin" and config.DAY_TRADE_GUARD_ENABLED and day_trades_now >= config.PDT_MAX_DAY_TRADES_PER_5_DAYS:
+        print("WARNING: at or over your configured day-trade count guard.")
+        print("Another same-day round trip will be blocked by this profile.")
     pause()
 
 
@@ -416,7 +419,7 @@ HOW EACH MENU OPTION WORKS
 
 3. VIEW ACCOUNT & RISK STATUS
    Shows your current logged equity, peak equity, today's P&L, how
-   many day trades you've logged in the rolling PDT window, and any
+   how many same-day round trips you've logged in the rolling window, and any
    open positions. This is read-only — it reflects whatever you've
    told the engine via options 4 and 5, not a live Fidelity feed.
 
@@ -430,7 +433,7 @@ HOW EACH MENU OPTION WORKS
    Records a BUY or SELL you actually placed at Fidelity, with your
    real fill price and quantity. This is what lets the engine track
    which positions are open, how many day trades you've made (for the
-   PDT rule), and your realized P&L. Log every fill, every time.
+   account-specific count guard if enabled, and your realized P&L. Log every fill, every time.
 
 6. EDIT WATCHLIST
    Sets the list of tickers scanned by options 1 and 2. Saved to
@@ -439,9 +442,9 @@ HOW EACH MENU OPTION WORKS
 7. VIEW CURRENT RISK CONFIG
    Shows the numeric risk parameters currently in effect (risk per
    trade, max daily loss, max drawdown, position concentration cap,
-   PDT threshold) and which data sources are active. These numbers
-   live in config.py — edit that file directly to change them
-   permanently; this screen is read-only.
+   risk and account settings, whether the optional day-trade count guard is
+   enabled, and which data sources are active. This screen is read-only;
+   configure account rules in Signal City's Risk profile tab.
 
 8. SET UP API KEYS & EMAIL ALERTS
    Add or update keys for Alpaca and any of the free fallback data
@@ -517,7 +520,7 @@ Strategy:    Trending regimes use trend-following (EMA crossover
 
 Risk status: Every non-HOLD signal is stamped APPROVED or BLOCKED
              before you ever see it. BLOCKED always comes with a
-             plain-English reason (PDT limit, daily loss hit,
+             plain-English reason (configured count guard, daily loss hit,
              drawdown pause, max positions, etc.).
 
 Why manual execution: Fidelity has no public trading API, so this
