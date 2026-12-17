@@ -81,7 +81,7 @@ c4.metric("Day trades counted", f"{day_trades} / 3", help="Approximate rolling c
 st.caption(f"Market data sources: {sources} · Local data folder: {os.getcwd()}")
 
 # Gentle first-run progression; it rewards setup and learning, never trading activity.
-watchlist_ready = bool(load_watchlist())
+watchlist_ready = os.path.exists("watchlist.json") and bool(load_watchlist())
 signals_ready = os.path.exists(config.SIGNAL_LOG_CSV) and os.path.getsize(config.SIGNAL_LOG_CSV) > 0
 mission_steps = [equity > 0, watchlist_ready, signals_ready]
 complete = sum(mission_steps)
