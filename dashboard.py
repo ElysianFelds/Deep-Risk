@@ -383,13 +383,13 @@ with tab_account:
         st.rerun()
 with tab_risk:
     st.write("Choose the rule set that matches your account. The default profiles use the risk limits already built into Deep-Risk; Custom lets you match your own account rules.")
-    profile_labels = {"default_margin": "Default — margin account", "default_cash": "Default — cash account", "custom": "Custom risk profile"}
+    profile_labels = {"default_margin": "Default — margin account (engine guard)", "default_cash": "Default — cash account", "custom": "Custom risk profile"}
     stored_profile = config.RISK_PROFILE if config.RISK_PROFILE in profile_labels else ("default_cash" if config.ACCOUNT_TYPE == "cash" else "default_margin")
     profile_key = st.selectbox("ACTIVE PROFILE", list(profile_labels), index=list(profile_labels).index(stored_profile), format_func=lambda key: profile_labels[key], key="risk_profile_selector")
     if profile_key in ("default_margin", "default_cash"):
         selected_account = "margin" if profile_key == "default_margin" else "cash"
         st.info(f"{profile_labels[profile_key]} // {selected_account.title()} account rules; 1% risk per trade, 3% daily loss pause, 10% peak drawdown pause, 25% position concentration, up to 5 open positions. Short selling stays off.")
-        st.caption("The margin profile applies the configured PDT limit when equity is below the threshold. The cash profile skips PDT and displays a settlement reminder. Check your brokerage's current rules.")
+        st.caption("The margin preset keeps the engine's $25,000 / 3 day-trade guard as a conservative local check; it is not connected to Fidelity and may not match your firm's current margin policy. The cash preset skips that guard and displays a settlement reminder. Use Custom to match settings your broker confirms.")
         if st.button("APPLY SELECTED DEFAULT PROFILE", key="apply_default_risk_profile"):
             updates = {
                 "RISK_PROFILE": profile_key,
@@ -415,8 +415,8 @@ with tab_risk:
             max_drawdown = st.number_input("Peak drawdown pause (%)", min_value=0.1, max_value=100.0, value=float(config.MAX_DRAWDOWN_FROM_PEAK_PCT * 100), step=0.1)
             concentration = st.number_input("Maximum position concentration (%)", min_value=1.0, max_value=100.0, value=float(config.MAX_POSITION_CONCENTRATION_PCT * 100), step=1.0)
             open_limit = st.number_input("Maximum open positions", min_value=1, max_value=100, value=int(config.MAX_OPEN_POSITIONS), step=1)
-            pdt_threshold = st.number_input("PDT equity threshold ($)", min_value=0.0, max_value=1000000.0, value=float(config.PDT_THRESHOLD), step=1000.0, disabled=account_type != "margin")
-            pdt_limit = st.number_input("Day-trade limit in rolling window", min_value=0, max_value=100, value=int(config.PDT_MAX_DAY_TRADES_PER_5_DAYS), step=1, disabled=account_type != "margin")
+            pdt_threshold = st.number_input("Equity threshold for the day-trade guard ($)", min_value=0.0, max_value=1000000.0, value=float(config.PDT_THRESHOLD), step=1000.0, disabled=account_type != "margin")
+            pdt_limit = st.number_input("Day-trade guard limit in rolling window", min_value=0, max_value=100, value=int(config.PDT_MAX_DAY_TRADES_PER_5_DAYS), step=1, disabled=account_type != "margin")
             short_allowed = st.checkbox("My margin account is approved for short selling", value=bool(config.ALLOW_SHORT_POSITIONS), disabled=account_type != "margin")
             save_custom = st.form_submit_button("SAVE CUSTOM PROFILE")
         if save_custom:
@@ -509,7 +509,7 @@ with tab_setup:
             st.error("Email test failed: " + str(exc))
 
     st.subheader("PHONE // OPTIONAL TEXT ALERT")
-    st.write("If your carrier supports email-to-text, enter its gateway email address. A phone number alone is not enough; ask your carrier for the gateway address.")
+    st.write("If your carrier supports email-to-text, enter its gateway email address. A phone number alone is not enough; ask your carrier for the gateway address. Delivery is carrier-dependent and may be retired, so test it and keep email alerts as a backup.")
     with st.form("sms_gateway_form"):
         sms_gateway = st.text_input("Carrier email-to-text address", value=current.get("SMS_GATEWAY_EMAIL", ""), placeholder="carrier gateway address")
         save_sms_gateway = st.form_submit_button("SAVE PHONE ALERT")
@@ -536,7 +536,7 @@ with tab_setup:
         st.markdown("""
 **Already represented here:** one-time and continuous scans, account equity, manual Fidelity fills, watchlist, risk status, Alpaca paper auto-execution, and the Alpaca simulation view.
 
-**Other CLI features still missing from the dashboard:** setup for the alternate market-data providers (Finnhub, Twelve Data, Alpha Vantage, Polygon, Tiingo, and Financial Modeling Prep); importing Fidelity history CSV for older day-trade records; and the explicit short-selling switch.
+**Other CLI features still missing from the dashboard:** setup for alternate market-data providers (Finnhub, Twelve Data, Alpha Vantage, Polygon, Tiingo, and Financial Modeling Prep); importing Fidelity history CSV for older trade/day-trade records; the explicit short-selling switch; and the CLI's full help/config summary. Continuous scan is market-hours only here; the CLI has a testing override.
 """)
     st.write("**Updates & maintenance**")
     st.write("Updates and uninstall are managed from the Deep-Risk Control Center. Close the dashboard and choose **Check for Updates** there to apply the newest release automatically.")
