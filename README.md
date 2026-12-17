@@ -174,3 +174,9 @@ investment advice, and it does not place real orders. You are solely
 responsible for every trade you place at Fidelity. Backtest and paper-trade
 extensively before committing real capital, and confirm the PDT/settlement
 rules above reflect your actual account type.
+
+## 7. Signal City dashboard and Windows installer
+
+A cyberpunk-themed graphical dashboard is available in `dashboard.py`. It shows account and risk summaries, signal history charts, plain-language lessons, a setup mission trail, controls for scanning/account/fills/watchlists, editable margin/cash risk profiles, Gmail signal alerts, and a separate Alpaca paper simulation view. Phone text alerts are not ready for setup in this build. The signal and risk calculations remain in the existing engine; Fidelity's live intraday margin is not connected.
+
+Windows users install `Deep-Risk-Setup.exe` and then use the **Deep-Risk Control Center** shortcut. It offers **Open Dashboard**, **Check for Updates**, and **Uninstall Deep-Risk**. Updates preserve local settings, and uninstall keeps the user's account data and API keys. See [DASHBOARD.md](DASHBOARD.md) for setup and build details. A release workflow publishes the installer on a version tag.

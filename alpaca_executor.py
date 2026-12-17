@@ -12,6 +12,7 @@ ALPACA_PAPER=false in .env, this module stops working entirely rather
 than silently switching to live trading.
 """
 import config
+import uuid
 
 
 def _get_trading_client():
@@ -50,6 +51,7 @@ def submit_paper_order(symbol: str, side: str, qty: float) -> dict:
             qty=qty,
             side=order_side,
             time_in_force=TimeInForce.DAY,
+            client_order_id=f"deeprisk-{uuid.uuid4().hex[:16]}",
         )
         order = client.submit_order(req)
         return {"status": "SUBMITTED", "order_id": str(order.id), "reason": ""}
@@ -70,8 +72,38 @@ def get_paper_account_summary() -> dict:
         client = _get_trading_client()
         account = client.get_account()
         positions = client.get_all_positions()
+        orders_error = None
+        try:
+            from alpaca.trading.requests import GetOrdersRequest
+            from alpaca.trading.enums import QueryOrderStatus
+            from alpaca.common.enums import Sort
+            order_filter = GetOrdersRequest(status=QueryOrderStatus.ALL, limit=100, direction=Sort.DESC)
+            orders = client.get_orders(filter=order_filter)
+        except Exception as e:
+            orders = []
+            orders_error = str(e)
+        equity = float(account.equity)
+        last_equity = float(account.last_equity) if account.last_equity else equity
         return {
-            "equity": float(account.equity),
+            "equity": equity,
+            "last_equity": last_equity,
+            "daily_equity_change": equity - last_equity,
+            "orders_error": orders_error,
+            "orders": [
+                {
+                    "id": str(o.id),
+                    "client_order_id": str(o.client_order_id or ""),
+                    "symbol": o.symbol,
+                    "side": str(getattr(o.side, "value", o.side)).upper(),
+                    "qty": float(o.qty) if o.qty else 0.0,
+                    "filled_qty": float(o.filled_qty) if o.filled_qty else 0.0,
+                    "filled_avg_price": float(o.filled_avg_price) if o.filled_avg_price else None,
+                    "status": str(getattr(o.status, "value", o.status)).upper(),
+                    "submitted_at": o.submitted_at.isoformat() if o.submitted_at else None,
+                    "filled_at": o.filled_at.isoformat() if o.filled_at else None,
+                }
+                for o in orders
+            ],
             "cash": float(account.cash),
             "buying_power": float(account.buying_power),
             "portfolio_value": float(account.portfolio_value),

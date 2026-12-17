@@ -71,12 +71,13 @@ def _build_body(signals: list) -> str:
     return "\n".join(lines)
 
 
-def _send(subject: str, body: str) -> bool:
-    if not config.EMAIL_ENABLED:
+def _send(subject: str, body: str, recipient: str = None) -> bool:
+    recipient = (recipient or config.EMAIL_TO).strip()
+    if not config.EMAIL_SMTP_ENABLED or not recipient:
         return False
     msg = MIMEMultipart()
     msg["From"] = config.EMAIL_ADDRESS
-    msg["To"] = config.EMAIL_TO
+    msg["To"] = recipient
     msg["Subject"] = subject
     msg.attach(MIMEText(body, "plain"))
 
@@ -84,7 +85,7 @@ def _send(subject: str, body: str) -> bool:
         with smtplib.SMTP(config.SMTP_SERVER, config.SMTP_PORT, timeout=15) as server:
             server.starttls()
             server.login(config.EMAIL_ADDRESS, config.EMAIL_APP_PASSWORD)
-            server.sendmail(config.EMAIL_ADDRESS, config.EMAIL_TO, msg.as_string())
+            server.sendmail(config.EMAIL_ADDRESS, [recipient], msg.as_string())
         return True
     except Exception as e:
         print(f"[notifier] Failed to send email: {e}")
@@ -94,10 +95,11 @@ def _send(subject: str, body: str) -> bool:
 def maybe_send(new_actionable: list):
     """Called from main.run_once() with only the genuinely NEW (not-yet-alerted)
     signals for this scan — silently does nothing if email isn't configured."""
-    if not new_actionable or not config.EMAIL_ENABLED:
+    if not new_actionable:
         return
-    if _send(_build_subject(new_actionable), _build_body(new_actionable)):
+    if config.EMAIL_ENABLED and _send(_build_subject(new_actionable), _build_body(new_actionable)):
         print(f"[notifier] Email sent to {config.EMAIL_TO}")
+
 
 
 def send_test_email() -> bool:
