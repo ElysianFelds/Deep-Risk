@@ -5,6 +5,7 @@ import json
 import os
 
 import pandas as pd
+import requests
 import plotly.express as px
 import streamlit as st
 
@@ -186,6 +187,22 @@ with tab_setup:
         st.rerun()
     st.link_button("Create a free Alpaca paper account", "https://alpaca.markets")
     st.write("**Updates**")
-    st.write("Download the latest installer from GitHub Releases and run it over the current version. Your settings and account history are preserved.")
-    st.link_button("View Deep-Risk releases", "https://github.com/ElysianFelds/Deep-Risk/releases")
+    st.write("Check GitHub for the newest installer, then run it over your current version. Your settings and account history are preserved.")
+    if st.button("Check for updates"):
+        try:
+            response = requests.get("https://api.github.com/repos/ElysianFelds/Deep-Risk/releases/latest", timeout=8)
+            if response.status_code == 404:
+                st.info("No published installer release yet. Check back after the first version is released.")
+            else:
+                response.raise_for_status()
+                release = response.json()
+                installer_asset = next((asset for asset in release.get("assets", []) if asset.get("name", "").lower().endswith(".exe")), None)
+                st.success(f"Latest release: {release.get('tag_name', 'new version')}")
+                if installer_asset:
+                    st.link_button("Download Windows installer", installer_asset["browser_download_url"])
+                else:
+                    st.link_button("Open release page", release.get("html_url", "https://github.com/ElysianFelds/Deep-Risk/releases"))
+        except requests.RequestException as exc:
+            st.error(f"Could not check GitHub right now: {exc}")
+    st.link_button("Browse all releases", "https://github.com/ElysianFelds/Deep-Risk/releases")
     st.caption("Uninstall from Windows Settings → Apps → Deep-Risk. Your local settings, API keys, and logs are preserved.")
