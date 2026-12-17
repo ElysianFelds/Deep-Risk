@@ -177,6 +177,6 @@ rules above reflect your actual account type.
 
 ## 7. Signal City dashboard and Windows installer
 
-A cyberpunk-themed graphical dashboard is available in `dashboard.py`. It shows account and risk summaries, signal history charts, plain-language status explanations, and controls for scanning, account value, trade fills, and the watchlist. The signal and risk calculations remain in the existing engine.
+A cyberpunk-themed graphical dashboard is available in `dashboard.py`. It shows account and risk summaries, signal history charts, plain-language lessons, a setup mission trail, and controls for scanning, account value, trade fills, and the watchlist. The signal and risk calculations remain in the existing engine.
 
-For development, install `requirements.txt` and run `python -m streamlit run dashboard.py`. See [DASHBOARD.md](DASHBOARD.md) for the Windows installer build. The installer is generated from GitHub Actions on a version tag and is attached to the corresponding GitHub Release. Installing a newer version keeps settings under `%APPDATA%\DeepRisk`; Windows uninstall removes the app but preserves the user's local data.
+Windows users install `Deep-Risk-Setup.exe` and then use the **Deep-Risk Control Center** shortcut. It offers **Open Dashboard**, **Check for Updates**, and **Uninstall Deep-Risk**. Updates preserve local settings, and uninstall keeps the user's account data and API keys. See [DASHBOARD.md](DASHBOARD.md) for setup and build details. A release workflow publishes the installer on a version tag.
