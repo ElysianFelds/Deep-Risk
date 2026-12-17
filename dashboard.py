@@ -128,6 +128,77 @@ st.markdown(f"""
 <div class="safety-strip"><b>SAFETY INTERLOCK</b> &nbsp; Signals are decision support, not instructions. Fidelity orders are placed manually. Alpaca paper orders use simulated funds.</div>
 """, unsafe_allow_html=True)
 
+enter_col, enter_copy = st.columns([1, 4])
+with enter_col:
+    if st.button("ENTER THE SIMULATION", key="enter_simulation", help="Compare your manually logged Fidelity activity with Alpaca paper trading."):
+        st.session_state["show_simulation"] = not st.session_state.get("show_simulation", False)
+with enter_copy:
+    st.caption("SIMULATION BAY // Compare manually logged Fidelity data with isolated Alpaca paper results.")
+
+if st.session_state.get("show_simulation"):
+    st.markdown('<div class="panel-heading"><span class="panel-index">SIMULATION / 00</span><span class="panel-title">Parallel Run // Manual vs Automated</span><span class="panel-subtitle">Separate accounts // never combined</span></div>', unsafe_allow_html=True)
+    paper_data = {}
+    if config.USE_ALPACA and config.ALPACA_PAPER:
+        try:
+            import alpaca_executor
+            with st.spinner("Reading Alpaca paper account…"):
+                paper_data = alpaca_executor.get_paper_account_summary()
+        except Exception as exc:
+            paper_data = {"error": str(exc)}
+    fidelity_col, paper_col = st.columns(2)
+    with fidelity_col:
+        st.subheader("FIDELITY // MANUAL LEDGER")
+        st.metric("ACCOUNT VALUE (ENTERED)", money(equity))
+        st.metric("SESSION P&L (LOGGED)", money(daily_pnl))
+        st.caption("Deep-Risk does not connect to Fidelity. Update the balance and log each fill.")
+        manual_positions = state.get("open_positions", {})
+        if manual_positions:
+            st.dataframe(pd.DataFrame([{"Symbol": sym, "Shares": p.get("qty", 0), "Avg entry": p.get("avg_price", 0), "Opened": p.get("opened", "")} for sym,p in manual_positions.items()]), use_container_width=True, hide_index=True)
+        else:
+            st.info("No manual positions logged yet.")
+    with paper_col:
+        st.subheader("ALPACA // PAPER SIMULATION")
+        if paper_data.get("error"):
+            st.warning("Paper account unavailable: " + str(paper_data["error"]))
+            st.caption("Save Alpaca paper keys in Data setup. This view cannot connect to a live account.")
+        else:
+            st.metric("PAPER ACCOUNT VALUE", money(paper_data.get("equity", 0)))
+            st.metric("EQUITY CHANGE SINCE PRIOR CLOSE", money(paper_data.get("daily_equity_change", 0)), help="May include account transfers; this is not realized trading P&L.")
+            p1,p2=st.columns(2)
+            p1.metric("CASH", money(paper_data.get("cash", 0)))
+            p2.metric("BUYING POWER", money(paper_data.get("buying_power", 0)))
+            paper_positions=paper_data.get("positions", [])
+            if paper_positions:
+                st.dataframe(pd.DataFrame([{"Symbol": p.get("symbol"), "Shares": p.get("qty"), "Avg entry": p.get("avg_entry_price"), "Unrealized P&L": p.get("unrealized_pl")} for p in paper_positions]), use_container_width=True, hide_index=True)
+            else:
+                st.info("No open paper positions.")
+    if not paper_data.get("error"):
+        st.markdown("**POSITION SIDE-BY-SIDE**")
+        manual=state.get("open_positions", {})
+        paper={p.get("symbol"):p for p in paper_data.get("positions", [])}
+        symbols=sorted(set(manual)|set(paper))
+        if symbols:
+            st.dataframe(pd.DataFrame([{"Symbol": sym, "Fidelity logged shares": manual.get(sym,{}).get("qty",0), "Alpaca paper shares": paper.get(sym,{}).get("qty",0)} for sym in symbols]), use_container_width=True, hide_index=True)
+        st.markdown("**RECENT PAPER ORDERS & FILLS**")
+        orders=paper_data.get("orders", [])
+        if orders:
+            st.dataframe(pd.DataFrame([{"Origin": "DEEP-RISK AUTO" if str(o.get("client_order_id", "")).startswith("deeprisk-") else "OTHER / LEGACY", "Symbol":o.get("symbol"), "Side":o.get("side"), "Qty":o.get("qty"), "Filled":o.get("filled_qty"), "Avg fill":o.get("filled_avg_price"), "Status":o.get("status"), "Submitted":o.get("submitted_at")} for o in orders]), use_container_width=True, hide_index=True)
+        else:
+            st.info("No paper orders found.")
+        if paper_data.get("orders_error"):
+            st.caption("Order history unavailable: " + str(paper_data["orders_error"]))
+    history=state.get("trade_history", [])
+    with st.expander("FIDELITY MANUAL FILL HISTORY"):
+        if history:
+            st.dataframe(pd.DataFrame(history[::-1]), use_container_width=True, hide_index=True)
+        else:
+            st.caption("No manual fills logged yet.")
+    st.info("Fidelity is a manual ledger; Alpaca is an isolated paper account. Their balances and positions are never combined.")
+    if st.button("← RETURN TO FLIGHT DECK", key="exit_simulation"):
+        st.session_state["show_simulation"] = False
+        st.rerun()
+    st.stop()
+
 # Cockpit telemetry strip: account values and configured risk state.
 c1,c2,c3,c4 = st.columns([1,1,1,1])
 c1.metric("ACCOUNT VALUE", money(equity), help="The balance you entered. Deep-Risk does not read Fidelity directly.")
@@ -299,4 +370,7 @@ with tab_setup:
     st.write("**Updates & maintenance**")
     st.write("Updates and uninstall are managed from the Deep-Risk Control Center. Close the dashboard and choose **Check for Updates** there to apply the newest release automatically.")
     st.link_button("View release notes", "https://github.com/ElysianFelds/Deep-Risk/releases")
-    st.caption("Uninstall from Windows Settings → Apps → Deep-Risk. Your local settings, API keys, and logs are preserved.")
+    st.caption("Uninstall from Windows Settings → Apps → Deep-Risk. Your local settings, API keys, and logs are preserved.").calibration-label{color:#050810!important;background:#45f4e0;padding:7px 11px;margin:0 0 4px;font:900 .72rem Consolas,monospace;letter-spacing:.16em;border-left:4px solid #ff3bba}
+[class*="st-key-enter_simulation"] button{width:154px!important;height:154px!important;min-height:154px!important;border-radius:50%!important;background:radial-gradient(circle at 35% 30%,#173d54,#07101b 68%)!important;border:2px solid #45f4e0!important;color:#dffffb!important;box-shadow:0 0 20px #45f4e044,inset 0 0 20px #45f4e01c!important;white-space:normal!important;line-height:1.4!important}
+[class*="st-key-enter_simulation"] button:hover{border-color:#ff3bba!important;box-shadow:0 0 32px #ff3bba66!important}
+
