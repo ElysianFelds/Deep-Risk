@@ -383,7 +383,7 @@ with tab_account:
         st.rerun()
 with tab_risk:
     st.write("Choose the rule set that matches your account. The default profiles use the risk limits already built into Deep-Risk; Custom lets you match your own account rules.")
-    profile_labels = {"default_margin": "Default — margin account (engine guard)", "default_cash": "Default — cash account", "custom": "Custom risk profile"}
+    profile_labels = {"default_margin": "Default — margin account", "default_cash": "Default — cash account", "custom": "Custom risk profile"}
     stored_profile = config.RISK_PROFILE if config.RISK_PROFILE in profile_labels else ("default_cash" if config.ACCOUNT_TYPE == "cash" else "default_margin")
     profile_key = st.selectbox("ACTIVE PROFILE", list(profile_labels), index=list(profile_labels).index(stored_profile), format_func=lambda key: profile_labels[key], key="risk_profile_selector")
     if profile_key in ("default_margin", "default_cash"):
