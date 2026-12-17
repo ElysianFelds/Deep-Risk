@@ -177,6 +177,6 @@ rules above reflect your actual account type.
 
 ## 7. Signal City dashboard and Windows installer
 
-A cyberpunk-themed graphical dashboard is available in `dashboard.py`. It shows account and risk summaries, signal history charts, plain-language lessons, a setup mission trail, and controls for scanning, account value, trade fills, and the watchlist. The signal and risk calculations remain in the existing engine.
+A cyberpunk-themed graphical dashboard is available in `dashboard.py`. It shows account and risk summaries, signal history charts, plain-language lessons, a setup mission trail, controls for scanning/account/fills/watchlists, editable margin/cash risk profiles, Gmail signal alerts, and a separate Alpaca paper simulation view. Optional phone alerts can use a carrier email-to-text gateway where supported. The signal and risk calculations remain in the existing engine; Fidelity's live intraday margin is not connected.
 
 Windows users install `Deep-Risk-Setup.exe` and then use the **Deep-Risk Control Center** shortcut. It offers **Open Dashboard**, **Check for Updates**, and **Uninstall Deep-Risk**. Updates preserve local settings, and uninstall keeps the user's account data and API keys. See [DASHBOARD.md](DASHBOARD.md) for setup and build details. A release workflow publishes the installer on a version tag.
