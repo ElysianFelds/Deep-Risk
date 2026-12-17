@@ -138,10 +138,12 @@ API_KEY_REGISTRY = {
 # --- Account type (drives which risk rules apply) ---
 # "margin"  -> PDT rule applies if equity < PDT_THRESHOLD
 # "cash"    -> no PDT rule, but settlement / good-faith-violation risk applies
-RISK_PROFILE = os.getenv("RISK_PROFILE", "default_margin")
 ACCOUNT_TYPE = os.getenv("ACCOUNT_TYPE", "margin").strip().lower()
 if ACCOUNT_TYPE not in ("margin", "cash"):
     ACCOUNT_TYPE = "margin"
+RISK_PROFILE = os.getenv("RISK_PROFILE", f"default_{ACCOUNT_TYPE}")
+if RISK_PROFILE not in ("default_margin", "default_cash", "custom"):
+    RISK_PROFILE = "custom"
 PDT_THRESHOLD = _env_float("PDT_THRESHOLD", 25_000.00)
 PDT_MAX_DAY_TRADES_PER_5_DAYS = _env_int("PDT_MAX_DAY_TRADES_PER_5_DAYS", 3)
 
