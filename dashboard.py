@@ -219,7 +219,10 @@ c1,c2,c3,c4 = st.columns([1,1,1,1])
 c1.metric("ACCOUNT VALUE", money(equity), help="The balance you entered. Deep-Risk does not read Fidelity directly.")
 c2.metric("SESSION P&L", money(daily_pnl), help="Based on the fills and balance updates you logged.")
 c3.metric("PEAK DRAWDOWN", f"{drawdown:.1f}%", help="How far your entered balance sits below its recorded high.")
-c4.metric("DAY-TRADE LIMIT", f"{day_trades} / 3", help="Approximate rolling count from trades you logged; your account rules may differ.")
+if config.ACCOUNT_TYPE == "margin" and config.DAY_TRADE_GUARD_ENABLED:
+    c4.metric("COUNT GUARD", f"{day_trades} / {config.PDT_MAX_DAY_TRADES_PER_5_DAYS}", help="Approximate same-day round-trip count from your logs; the custom count guard is enabled for this profile.")
+else:
+    c4.metric("SAME-DAY ROUND TRIPS", str(day_trades), help="Approximate count from your logs for reference. The default margin profile does not enforce the old day-trade counter.")
 
 # Setup progression is intentionally about calibration, never trade volume.
 watchlist_ready = os.path.exists("watchlist.json") and bool(watchlist)
