@@ -224,7 +224,20 @@ with scan_col:
     with st.container(border=True):
         st.markdown('<div class="panel-heading"><span class="panel-index">TARGET ARRAY</span><span class="panel-title">Watchlist Scan</span></div>', unsafe_allow_html=True)
         st.markdown(f'<div class="ticker-rail">TRACKS &nbsp; <b>{watchlist_display}</b></div>', unsafe_allow_html=True)
-        if st.button("▶  INITIATE WATCHLIST SWEEP", type="primary", use_container_width=True):
+        continuous = st.toggle("CONTINUOUS SCAN", key="continuous_scan", help="Automatically sweep during regular US market hours.")
+        cadence = st.selectbox("SCAN INTERVAL", [1, 5, 15], index=1, format_func=lambda n: f"Every {n} minute" if n == 1 else f"Every {n} minutes", disabled=not continuous)
+        paper_ready = bool(config.USE_ALPACA and config.ALPACA_PAPER)
+        paper_auto = st.toggle("PAPER AUTO-TRADING", value=bool(config.ALPACA_AUTO_EXECUTE), key="paper_auto_toggle", disabled=not paper_ready, help="Submit approved new signals to Alpaca PAPER only. Requires paper API keys.")
+        if not paper_ready:
+            st.caption("Paper auto-trading unlocks after Alpaca paper keys are saved.")
+        if paper_auto != bool(config.ALPACA_AUTO_EXECUTE):
+            env_setup.write_env({"ALPACA_AUTO_EXECUTE": "true" if paper_auto else "false", "ALPACA_PAPER": "true"})
+            env_setup.reload_config()
+            st.rerun()
+        scan_col_button, scan_status = st.columns([1.5,1])
+        with scan_col_button:
+            manual_scan = st.button("▶  INITIATE WATCHLIST SWEEP", type="primary", use_container_width=True)
+        if manual_scan:
             if not watchlist:
                 st.warning("Add at least one ticker to the watchlist first.")
             else:
@@ -234,12 +247,35 @@ with scan_col:
                         engine_main.run_once(watchlist)
                     st.success(f"SWEEP COMPLETE  //  {len(watchlist)} TRACKS PROCESSED")
                     st.session_state["scan_output"] = output.getvalue()
+                    st.session_state["last_auto_scan_at"] = time.time()
                 except Exception as exc:
                     st.error(f"SCAN INTERRUPTED  //  {exc}")
+        if continuous and paper_auto:
+            st.warning("Continuous scanning and paper auto-trading are both ON. Approved new signals may place simulated Alpaca orders during market hours.")
         if st.session_state.get("scan_output"):
             with st.expander("VIEW SWEEP DIAGNOSTICS"):
                 st.code(st.session_state["scan_output"], language="text")
-        st.caption("Manual scan mode. Each sweep writes signal history and evaluates the existing risk checks.")
+        st.caption("Continuous scans run only on weekdays during regular US market hours. Fidelity orders remain manual.")
+        @st.fragment(run_every=(cadence * 60 if continuous else None))
+        def continuous_scan_runner():
+            if not continuous or manual_scan or not watchlist:
+                return
+            now = datetime.now(ZoneInfo("America/New_York"))
+            market_open = now.weekday() < 5 and (now.hour > 9 or (now.hour == 9 and now.minute >= 30)) and (now.hour < 16)
+            last = st.session_state.get("last_auto_scan_at", 0)
+            if market_open and time.time() - last >= cadence * 60:
+                st.session_state["last_auto_scan_at"] = time.time()
+                output = io.StringIO()
+                try:
+                    with contextlib.redirect_stdout(output):
+                        engine_main.run_once(watchlist)
+                    st.session_state["scan_output"] = output.getvalue()
+                    st.success(f"AUTO SWEEP COMPLETE // {len(watchlist)} TRACKS // {now.strftime('%H:%M:%S ET')}")
+                except Exception as exc:
+                    st.error(f"AUTO SCAN INTERRUPTED // {exc}")
+            elif continuous:
+                st.caption("CONTINUOUS SCAN ARMED // Waiting for the next market-hours interval.")
+        continuous_scan_runner()
 
 def risk_gauge(title, value, threshold, ceiling, suffix="%"):
     value = min(max(float(value), 0.0), float(ceiling))
@@ -371,6 +407,8 @@ with tab_setup:
     st.write("Updates and uninstall are managed from the Deep-Risk Control Center. Close the dashboard and choose **Check for Updates** there to apply the newest release automatically.")
     st.link_button("View release notes", "https://github.com/ElysianFelds/Deep-Risk/releases")
     st.caption("Uninstall from Windows Settings → Apps → Deep-Risk. Your local settings, API keys, and logs are preserved.").calibration-label{color:#050810!important;background:#45f4e0;padding:7px 11px;margin:0 0 4px;font:900 .72rem Consolas,monospace;letter-spacing:.16em;border-left:4px solid #ff3bba}
+[data-testid="stToggle"] [role="switch"][aria-checked="true"]{background:#45f4e0!important;box-shadow:0 0 12px #45f4e077}
+[data-testid="stToggle"] [role="switch"][aria-checked="false"]{background:#304256!important}
 [class*="st-key-enter_simulation"] button{width:154px!important;height:154px!important;min-height:154px!important;border-radius:50%!important;background:radial-gradient(circle at 35% 30%,#173d54,#07101b 68%)!important;border:2px solid #45f4e0!important;color:#dffffb!important;box-shadow:0 0 20px #45f4e044,inset 0 0 20px #45f4e01c!important;white-space:normal!important;line-height:1.4!important}
 [class*="st-key-enter_simulation"] button:hover{border-color:#ff3bba!important;box-shadow:0 0 32px #ff3bba66!important}
 
