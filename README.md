@@ -174,3 +174,9 @@ investment advice, and it does not place real orders. You are solely
 responsible for every trade you place at Fidelity. Backtest and paper-trade
 extensively before committing real capital, and confirm the PDT/settlement
 rules above reflect your actual account type.
+
+## 7. Signal City dashboard and Windows installer
+
+A cyberpunk-themed graphical dashboard is available in `dashboard.py`. It shows account and risk summaries, signal history charts, plain-language status explanations, and controls for scanning, account value, trade fills, and the watchlist. The signal and risk calculations remain in the existing engine.
+
+For development, install `requirements.txt` and run `python -m streamlit run dashboard.py`. See [DASHBOARD.md](DASHBOARD.md) for the Windows installer build. The installer is generated from GitHub Actions on a version tag and is attached to the corresponding GitHub Release. Installing a newer version keeps settings under `%APPDATA%\DeepRisk`; Windows uninstall removes the app but preserves the user's local data.
