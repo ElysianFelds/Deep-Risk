@@ -5,6 +5,20 @@ none of this is fetched automatically since Fidelity has no public API.
 import os
 from dotenv import load_dotenv
 
+
+def _env_float(name: str, default: float) -> float:
+    try:
+        return float(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return int(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
+
 load_dotenv()
 
 # --- Data source keys (Alpaca is primary; others are fallbacks in priority order) ---
@@ -54,9 +68,11 @@ ALPACA_AUTO_EXECUTE = os.getenv("ALPACA_AUTO_EXECUTE", "false").lower() == "true
 EMAIL_ADDRESS = os.getenv("EMAIL_ADDRESS", "")
 EMAIL_APP_PASSWORD = os.getenv("EMAIL_APP_PASSWORD", "")
 EMAIL_TO = os.getenv("EMAIL_TO", "")
+SMS_GATEWAY_EMAIL = os.getenv("SMS_GATEWAY_EMAIL", "")
 SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.gmail.com")
-SMTP_PORT = int(os.getenv("SMTP_PORT", "587") or "587")
-EMAIL_ENABLED = bool(EMAIL_ADDRESS and EMAIL_APP_PASSWORD and EMAIL_TO)
+SMTP_PORT = _env_int("SMTP_PORT", 587)
+EMAIL_SMTP_ENABLED = bool(EMAIL_ADDRESS and EMAIL_APP_PASSWORD)
+EMAIL_ENABLED = bool(EMAIL_SMTP_ENABLED and EMAIL_TO)
 
 # Data source fallback order — first one with a key configured (and that
 # successfully returns data) wins for each fetch. yfinance is always last
@@ -122,16 +138,19 @@ API_KEY_REGISTRY = {
 # --- Account type (drives which risk rules apply) ---
 # "margin"  -> PDT rule applies if equity < PDT_THRESHOLD
 # "cash"    -> no PDT rule, but settlement / good-faith-violation risk applies
-ACCOUNT_TYPE = os.getenv("ACCOUNT_TYPE", "margin")
-PDT_THRESHOLD = 25_000.00
-PDT_MAX_DAY_TRADES_PER_5_DAYS = 3
+RISK_PROFILE = os.getenv("RISK_PROFILE", "default_margin")
+ACCOUNT_TYPE = os.getenv("ACCOUNT_TYPE", "margin").strip().lower()
+if ACCOUNT_TYPE not in ("margin", "cash"):
+    ACCOUNT_TYPE = "margin"
+PDT_THRESHOLD = _env_float("PDT_THRESHOLD", 25_000.00)
+PDT_MAX_DAY_TRADES_PER_5_DAYS = _env_int("PDT_MAX_DAY_TRADES_PER_5_DAYS", 3)
 
 # --- Risk engine parameters (retail Fidelity account, NOT a prop-firm rule set) ---
-RISK_PER_TRADE_PCT = 0.01          # risk 1% of equity per idea, sized off stop distance
-MAX_DAILY_LOSS_PCT = 0.03          # stop generating new BUY/SELL signals after -3% on the day
-MAX_DRAWDOWN_FROM_PEAK_PCT = 0.10  # pause signal generation if equity is 10% below its peak
-MAX_POSITION_CONCENTRATION_PCT = 0.25  # no single symbol > 25% of equity
-MAX_OPEN_POSITIONS = 5
+RISK_PER_TRADE_PCT = _env_float("RISK_PER_TRADE_PCT", 0.01)
+MAX_DAILY_LOSS_PCT = _env_float("MAX_DAILY_LOSS_PCT", 0.03)
+MAX_DRAWDOWN_FROM_PEAK_PCT = _env_float("MAX_DRAWDOWN_FROM_PEAK_PCT", 0.10)
+MAX_POSITION_CONCENTRATION_PCT = _env_float("MAX_POSITION_CONCENTRATION_PCT", 0.25)
+MAX_OPEN_POSITIONS = _env_int("MAX_OPEN_POSITIONS", 5)
 
 # --- Strategy / regime parameters ---
 ADX_TREND_THRESHOLD = 20      # ADX above this => trending regime
