@@ -20,6 +20,7 @@ ArchitecturesInstallIn64BitMode=x64
 PrivilegesRequired=admin
 DisableProgramGroupPage=yes
 CloseApplications=yes
+CloseApplicationsFilter=DeepRiskManager.exe,DeepRiskDashboard.exe
 RestartApplications=no
 SetupLogging=yes
 
@@ -38,9 +39,29 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Filename: "{app}\DeepRiskManager.exe"; Description: "Open the Deep-Risk control center"; Flags: postinstall nowait skipifsilent
 
 [Code]
+procedure StopDeepRiskProcesses();
+var
+  ResultCode: Integer;
+begin
+  { Stop the manager tree first so its cockpit supervisor also closes its browser window. }
+  Exec(ExpandConstant('{sys}\\taskkill.exe'), '/IM DeepRiskManager.exe /T /F',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec(ExpandConstant('{sys}\\taskkill.exe'), '/IM DeepRiskDashboard.exe /T /F',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(750);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  StopDeepRiskProcesses();
+  Result := '';
+end;
+
 function InitializeUninstall(): Boolean;
 begin
   Result := True;
   if MsgBox('Your Deep-Risk settings, API keys, account data, and logs are kept when the app is removed. Continue uninstalling?', mbConfirmation, MB_YESNO) = IDNO then
-    Result := False;
+    Result := False
+  else
+    StopDeepRiskProcesses();
 end;
