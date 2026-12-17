@@ -389,13 +389,14 @@ with tab_risk:
     if profile_key in ("default_margin", "default_cash"):
         selected_account = "margin" if profile_key == "default_margin" else "cash"
         st.info(f"{profile_labels[profile_key]} // {selected_account.title()} account rules; 1% risk per trade, 3% daily loss pause, 10% peak drawdown pause, 25% position concentration, up to 5 open positions. Short selling stays off.")
-        st.caption("The margin preset keeps the engine's $25,000 / 3 day-trade guard as a conservative local check; it is not connected to Fidelity and may not match your firm's current margin policy. The cash preset skips that guard and displays a settlement reminder. Use Custom to match settings your broker confirms.")
+        st.caption("Margin preset: no legacy day-trade counter; the app cannot read Fidelity's live intraday margin. Cash preset: skips the margin counter and displays a settlement reminder. Use Custom only for additional limits your broker confirms.")
         if st.button("APPLY SELECTED DEFAULT PROFILE", key="apply_default_risk_profile"):
             updates = {
                 "RISK_PROFILE": profile_key,
                 "ACCOUNT_TYPE": selected_account,
                 "PDT_THRESHOLD": "25000",
                 "PDT_MAX_DAY_TRADES_PER_5_DAYS": "3",
+                "DAY_TRADE_GUARD_ENABLED": "false",
                 "RISK_PER_TRADE_PCT": "0.01",
                 "MAX_DAILY_LOSS_PCT": "0.03",
                 "MAX_DRAWDOWN_FROM_PEAK_PCT": "0.10",
@@ -415,8 +416,9 @@ with tab_risk:
             max_drawdown = st.number_input("Peak drawdown pause (%)", min_value=0.1, max_value=100.0, value=float(config.MAX_DRAWDOWN_FROM_PEAK_PCT * 100), step=0.1)
             concentration = st.number_input("Maximum position concentration (%)", min_value=1.0, max_value=100.0, value=float(config.MAX_POSITION_CONCENTRATION_PCT * 100), step=1.0)
             open_limit = st.number_input("Maximum open positions", min_value=1, max_value=100, value=int(config.MAX_OPEN_POSITIONS), step=1)
-            pdt_threshold = st.number_input("Equity threshold for the day-trade guard ($)", min_value=0.0, max_value=1000000.0, value=float(config.PDT_THRESHOLD), step=1000.0, disabled=account_type != "margin")
-            pdt_limit = st.number_input("Day-trade guard limit in rolling window", min_value=0, max_value=100, value=int(config.PDT_MAX_DAY_TRADES_PER_5_DAYS), step=1, disabled=account_type != "margin")
+            day_trade_guard = st.checkbox("Enable a custom margin day-trade count guard", value=bool(config.DAY_TRADE_GUARD_ENABLED), disabled=account_type != "margin", help="Optional extra local check; Fidelity uses intraday margin and this app cannot read its live margin calculations.")
+            pdt_threshold = st.number_input("Equity threshold for the custom count guard ($)", min_value=0.0, max_value=1000000.0, value=float(config.PDT_THRESHOLD), step=1000.0, disabled=account_type != "margin" or not day_trade_guard)
+            pdt_limit = st.number_input("Custom round-trip limit in rolling window", min_value=0, max_value=100, value=int(config.PDT_MAX_DAY_TRADES_PER_5_DAYS), step=1, disabled=account_type != "margin" or not day_trade_guard)
             short_allowed = st.checkbox("My margin account is approved for short selling", value=bool(config.ALLOW_SHORT_POSITIONS), disabled=account_type != "margin")
             save_custom = st.form_submit_button("SAVE CUSTOM PROFILE")
         if save_custom:
@@ -425,6 +427,7 @@ with tab_risk:
                 "ACCOUNT_TYPE": account_type,
                 "PDT_THRESHOLD": str(pdt_threshold),
                 "PDT_MAX_DAY_TRADES_PER_5_DAYS": str(pdt_limit),
+                "DAY_TRADE_GUARD_ENABLED": "true" if day_trade_guard and account_type == "margin" else "false",
                 "RISK_PER_TRADE_PCT": str(risk_per_trade / 100),
                 "MAX_DAILY_LOSS_PCT": str(max_daily_loss / 100),
                 "MAX_DRAWDOWN_FROM_PEAK_PCT": str(max_drawdown / 100),
@@ -436,7 +439,7 @@ with tab_risk:
             env_setup.reload_config()
             st.success("Custom account risk profile saved.")
             st.rerun()
-        st.caption("Changing these values changes position sizes and which signals pass the risk checks. Verify every setting against your brokerage's rules before scanning.")
+        st.caption("Changing these values changes position sizes and signal approvals. This is not a live Fidelity margin monitor; verify account rules with Fidelity before scanning.")
 with tab_trades:
     st.write("After placing a trade at Fidelity, log the fill so your position and day-trade counts stay current.")
     with st.form("trade_form"):
