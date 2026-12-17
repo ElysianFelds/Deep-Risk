@@ -1,10 +1,10 @@
 """A friendly cyberpunk dashboard for Deep-Risk's existing signal and risk engine."""
-import contextlib
 import html
-import io
 import json
 import os
 import time
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -19,6 +19,23 @@ import data_fetcher
 import env_setup
 import main as engine_main
 import state_store
+
+_SCAN_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="deeprisk-scan")
+_SCAN_LOCK = threading.Lock()
+_SCAN_FUTURE = None
+
+def _scan_is_running():
+    with _SCAN_LOCK:
+        return _SCAN_FUTURE is not None and not _SCAN_FUTURE.done()
+
+def _start_scan(watchlist):
+    """Run market data and signal work off the Streamlit script thread."""
+    global _SCAN_FUTURE
+    with _SCAN_LOCK:
+        if _SCAN_FUTURE is not None and not _SCAN_FUTURE.done():
+            return None
+        _SCAN_FUTURE = _SCAN_EXECUTOR.submit(engine_main.run_once, list(watchlist))
+        return _SCAN_FUTURE
 
 st.set_page_config(page_title="Deep-Risk | Signal City", page_icon="🛡️", layout="wide", initial_sidebar_state="collapsed")
 st.markdown("""
@@ -261,39 +278,68 @@ with scan_col:
         if manual_scan:
             if not watchlist:
                 st.warning("Add at least one ticker to the watchlist first.")
+            elif _scan_is_running():
+                st.info("A sweep is already running. The cockpit will stay available while it finishes.")
             else:
-                output = io.StringIO()
-                try:
-                    with contextlib.redirect_stdout(output):
-                        engine_main.run_once(watchlist)
-                    st.success(f"SWEEP COMPLETE  //  {len(watchlist)} TRACKS PROCESSED")
-                    st.session_state["scan_output"] = output.getvalue()
+                future = _start_scan(watchlist)
+                if future is not None:
+                    st.session_state["scan_future"] = future
+                    st.session_state["scan_kind"] = "MANUAL"
                     st.session_state["last_auto_scan_at"] = time.time()
-                except Exception as exc:
-                    st.error(f"SCAN INTERRUPTED  //  {exc}")
+                    st.rerun()
+
+        scan_notice = st.session_state.pop("scan_notice", None)
+        if scan_notice:
+            if scan_notice.startswith("ERROR //"):
+                st.error(scan_notice)
+            else:
+                st.success(scan_notice)
         if continuous and paper_auto:
             st.warning("Continuous scanning and paper auto-trading are both ON. Approved new signals may place simulated Alpaca orders during market hours.")
-        if st.session_state.get("scan_output"):
-            with st.expander("VIEW SWEEP DIAGNOSTICS"):
-                st.code(st.session_state["scan_output"], language="text")
         st.caption("Continuous scans run only on weekdays during regular US market hours. Fidelity orders remain manual.")
-        @st.fragment(run_every=(cadence * 60 if continuous else None))
+        session_future = st.session_state.get("scan_future")
+        scan_active = (session_future is not None and not session_future.done()) or _scan_is_running()
+        fragment_interval = 1 if scan_active else (cadence * 60 if continuous else None)
+
+        @st.fragment(run_every=fragment_interval)
         def continuous_scan_runner():
-            if not continuous or manual_scan or not watchlist:
+            future = st.session_state.get("scan_future")
+            if future is not None:
+                if not future.done():
+                    st.info("SCAN IN PROGRESS // Dashboard controls remain responsive.")
+                    return
+                kind = st.session_state.get("scan_kind", "MANUAL")
+                try:
+                    future.result()
+                    if kind == "AUTO":
+                        now_done = datetime.now(ZoneInfo("America/New_York"))
+                        notice = f"AUTO SWEEP COMPLETE // {len(watchlist)} TRACKS // {now_done.strftime('%H:%M:%S ET')}"
+                    else:
+                        notice = f"SWEEP COMPLETE // {len(watchlist)} TRACKS PROCESSED"
+                except Exception as exc:
+                    notice = f"ERROR // SCAN INTERRUPTED // {exc}"
+                st.session_state["scan_future"] = None
+                st.session_state["scan_kind"] = None
+                st.session_state["scan_notice"] = notice
+                st.rerun()
+
+            if _scan_is_running():
+                st.info("ANOTHER SWEEP IS ACTIVE // This cockpit is read-only until it finishes.")
                 return
+            if not continuous or not watchlist:
+                return
+
             now = datetime.now(ZoneInfo("America/New_York"))
             market_open = now.weekday() < 5 and (now.hour > 9 or (now.hour == 9 and now.minute >= 30)) and (now.hour < 16)
             last = st.session_state.get("last_auto_scan_at", 0)
             if market_open and time.time() - last >= cadence * 60:
-                st.session_state["last_auto_scan_at"] = time.time()
-                output = io.StringIO()
-                try:
-                    with contextlib.redirect_stdout(output):
-                        engine_main.run_once(watchlist)
-                    st.session_state["scan_output"] = output.getvalue()
-                    st.success(f"AUTO SWEEP COMPLETE // {len(watchlist)} TRACKS // {now.strftime('%H:%M:%S ET')}")
-                except Exception as exc:
-                    st.error(f"AUTO SCAN INTERRUPTED // {exc}")
+                future = _start_scan(watchlist)
+                if future is not None:
+                    st.session_state["scan_future"] = future
+                    st.session_state["scan_kind"] = "AUTO"
+                    st.session_state["last_auto_scan_at"] = time.time()
+                    st.rerun()
+                st.info("ANOTHER SWEEP IS ACTIVE // Waiting for it to finish.")
             elif continuous:
                 st.caption("CONTINUOUS SCAN ARMED // Waiting for the next market-hours interval.")
         continuous_scan_runner()
