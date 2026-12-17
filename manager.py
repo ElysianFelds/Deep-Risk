@@ -71,6 +71,13 @@ def _cockpit_profile_is_running(profile):
     except (OSError, subprocess.TimeoutExpired):
         return None
 
+def _append_session_log(log_path, message):
+    try:
+        with log_path.open("a", encoding="utf-8", errors="replace") as log:
+            log.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {message}\n")
+    except OSError:
+        pass
+
 def run_dashboard_session():
     """Own the dashboard server for exactly as long as its cockpit window is open."""
     directory = data_dir()
@@ -80,12 +87,21 @@ def run_dashboard_session():
     server = None
     cockpit = None
     log_path = directory / "dashboard-session.log"
+    server_log_path = directory / "dashboard-server.log"
+    server_log = None
+    _append_session_log(log_path, f"SESSION START pid={os.getpid()} executable={sys.executable}")
     try:
         session_pid.write_text(str(os.getpid()), encoding="ascii")
         executable = install_dir() / "DeepRiskDashboard" / "DeepRiskDashboard.exe"
         if not executable.exists():
             raise FileNotFoundError(f"Dashboard executable not found: {executable}")
-        server = subprocess.Popen([str(executable)], cwd=str(directory), creationflags=WINDOWS_NO_CONSOLE)
+        _append_session_log(log_path, f"Dashboard executable: {executable}")
+        server_log = server_log_path.open("a", encoding="utf-8", errors="replace")
+        server = subprocess.Popen(
+            [str(executable)], cwd=str(directory), creationflags=WINDOWS_NO_CONSOLE,
+            stdout=server_log, stderr=subprocess.STDOUT,
+        )
+        _append_session_log(log_path, f"Dashboard server started pid={server.pid}")
 
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
@@ -93,6 +109,7 @@ def run_dashboard_session():
                 raise RuntimeError("The dashboard server exited before it became ready.")
             try:
                 if requests.get(DASHBOARD_URL + "/_stcore/health", timeout=0.5).ok:
+                    _append_session_log(log_path, "Dashboard health check succeeded.")
                     break
             except requests.RequestException:
                 pass
@@ -104,11 +121,13 @@ def run_dashboard_session():
         if not browser:
             raise FileNotFoundError("Microsoft Edge or Google Chrome is required to open the cockpit.")
         profile = directory / "CockpitBrowserProfile"
+        _append_session_log(log_path, f"Launching browser={browser}; profile={profile}")
         cockpit = subprocess.Popen([
             str(browser), f"--app={DASHBOARD_URL}", f"--user-data-dir={profile}",
             "--no-first-run", "--no-default-browser-check", "--disable-background-mode",
         ], cwd=str(directory), creationflags=WINDOWS_NO_CONSOLE)
         browser_pid.write_text(str(cockpit.pid), encoding="ascii")
+        _append_session_log(log_path, f"Browser launcher pid={cockpit.pid}")
 
         # Edge/Chrome may hand off to another process and exit; track the unique profile instead.
         browser_seen = False
@@ -117,28 +136,35 @@ def run_dashboard_session():
             profile_running = _cockpit_profile_is_running(profile)
             if profile_running is True:
                 browser_seen = True
+                _append_session_log(log_path, "Cockpit browser profile detected.")
                 break
             if profile_running is None and cockpit.poll() is None:
                 browser_seen = True
+                _append_session_log(log_path, "Profile query unavailable; using browser process handle.")
                 break
             time.sleep(0.5)
         if not browser_seen:
-            raise RuntimeError("The cockpit browser did not stay open. Check that Edge or Chrome can start.")
+            raise RuntimeError(
+                f"Cockpit profile was not detected; browser exit code={cockpit.poll()}, "
+                f"server exit code={server.poll()}."
+            )
 
         while server.poll() is None:
             profile_running = _cockpit_profile_is_running(profile)
             if profile_running is False:
+                _append_session_log(log_path, "Cockpit profile closed; stopping dashboard server.")
                 break
             if profile_running is None and cockpit.poll() is not None:
+                _append_session_log(log_path, f"Browser process ended (code={cockpit.returncode}); stopping server.")
                 break
             time.sleep(1)
     except Exception as exc:
-        try:
-            with log_path.open("a", encoding="utf-8") as log:
-                log.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {type(exc).__name__}: {exc}\n")
-        except OSError:
-            pass
+        _append_session_log(log_path, f"SESSION ERROR {type(exc).__name__}: {exc}")
     finally:
+        _append_session_log(
+            log_path,
+            f"SESSION END browser_exit={cockpit.poll() if cockpit else None} server_exit={server.poll() if server else None}",
+        )
         if cockpit is not None and cockpit.poll() is None:
             try:
                 subprocess.run(
@@ -154,6 +180,8 @@ def run_dashboard_session():
                 server.wait(timeout=8)
             except subprocess.TimeoutExpired:
                 server.kill()
+        if server_log is not None:
+            server_log.close()
         for marker in (session_pid, browser_pid):
             try:
                 marker.unlink()
