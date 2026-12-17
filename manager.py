@@ -72,7 +72,9 @@ class DeepRiskManager:
         self.status.set("Starting your local dashboard…")
         self.root.update_idletasks()
         try:
-            requests.get(DASHBOARD_URL + "/_stcore/health", timeout=0.7)
+            health = requests.get(DASHBOARD_URL + "/_stcore/health", timeout=0.7)
+            if not health.ok:
+                raise requests.RequestException("Dashboard health endpoint is not ready.")
         except requests.RequestException:
             executable = install_dir() / "DeepRiskDashboard" / "DeepRiskDashboard.exe"
             if not executable.exists():
