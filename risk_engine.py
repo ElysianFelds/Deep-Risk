@@ -44,14 +44,14 @@ def evaluate(symbol: str, side: str, entry: float, stop: float) -> dict:
         return result
 
     # 3. PDT rule (margin accounts only, equity under threshold)
-    if config.ACCOUNT_TYPE == "margin" and equity < config.PDT_THRESHOLD:
+    if config.ACCOUNT_TYPE == "margin" and config.DAY_TRADE_GUARD_ENABLED and equity < config.PDT_THRESHOLD:
         day_trades = state_store.day_trade_count_last_5_sessions(state)
         if day_trades >= config.PDT_MAX_DAY_TRADES_PER_5_DAYS:
             result["status"] = "BLOCKED"
-            result["reason"] = (f"PDT limit: {day_trades} day trades already logged in the "
-                                 f"rolling window and equity (${equity:,.0f}) is under "
-                                 f"${config.PDT_THRESHOLD:,.0f} — opening+closing this same day "
-                                 f"risks a PDT flag")
+            result["reason"] = (f"Configured day-trade guard: {day_trades} round trips logged "
+                                 f"in the rolling window and equity (${equity:,.0f}) is under "
+                                 f"${config.PDT_THRESHOLD:,.0f} — this profile blocks another "
+                                 f"same-day round trip")
             return result
     elif config.ACCOUNT_TYPE == "cash":
         result.setdefault("notes", []).append(
