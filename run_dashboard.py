@@ -1,21 +1,14 @@
-"""Windows entry point: launch Streamlit and keep user data out of the install directory."""
+"""Run the local Streamlit dashboard server. Launch it from manager.py."""
 import os
 import sys
-import threading
-import webbrowser
 from pathlib import Path
 
 def main():
-    if os.name == "nt":
-        data_dir = Path(os.environ.get("APPDATA", str(Path.home()))) / "DeepRisk"
-    else:
-        data_dir = Path.home() / ".deeprisk"
+    data_dir = Path(os.environ.get("APPDATA", str(Path.home()))) / "DeepRisk" if os.name == "nt" else Path.home() / ".deeprisk"
     data_dir.mkdir(parents=True, exist_ok=True)
     os.chdir(data_dir)
     app_dir = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
     app_file = app_dir / "dashboard.py"
-    # Give Streamlit a moment to bind before opening the local dashboard.
-    threading.Timer(2.5, lambda: webbrowser.open("http://localhost:8501")).start()
     sys.argv = [
         "streamlit", "run", str(app_file),
         "--server.headless=true",
