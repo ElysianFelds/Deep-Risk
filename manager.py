@@ -52,6 +52,25 @@ def _pid_is_running(pid_path):
     except (OSError, ValueError):
         return False
 
+def _cockpit_profile_is_running(profile):
+    """Check the dedicated browser profile, not just the short-lived launch process."""
+    env = os.environ.copy()
+    env["DEEPRISK_COCKPIT_PROFILE"] = str(profile.resolve())
+    command = (
+        "$p=$env:DEEPRISK_COCKPIT_PROFILE; "
+        "$found=Get-CimInstance Win32_Process | Where-Object { "
+        "$_.CommandLine -and $_.CommandLine.IndexOf($p,[StringComparison]::OrdinalIgnoreCase) -ge 0 "
+        "} | Select-Object -First 1; if ($found) { exit 0 } else { exit 1 }"
+    )
+    try:
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False, env=env,
+        )
+        return result.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
 def run_dashboard_session():
     """Own the dashboard server for exactly as long as its cockpit window is open."""
     directory = data_dir()
@@ -91,8 +110,28 @@ def run_dashboard_session():
         ], cwd=str(directory), creationflags=WINDOWS_NO_CONSOLE)
         browser_pid.write_text(str(cockpit.pid), encoding="ascii")
 
-        while cockpit.poll() is None and server.poll() is None:
+        # Edge/Chrome may hand off to another process and exit; track the unique profile instead.
+        browser_seen = False
+        startup_deadline = time.monotonic() + 20
+        while time.monotonic() < startup_deadline and server.poll() is None:
+            profile_running = _cockpit_profile_is_running(profile)
+            if profile_running is True:
+                browser_seen = True
+                break
+            if profile_running is None and cockpit.poll() is None:
+                browser_seen = True
+                break
             time.sleep(0.5)
+        if not browser_seen:
+            raise RuntimeError("The cockpit browser did not stay open. Check that Edge or Chrome can start.")
+
+        while server.poll() is None:
+            profile_running = _cockpit_profile_is_running(profile)
+            if profile_running is False:
+                break
+            if profile_running is None and cockpit.poll() is not None:
+                break
+            time.sleep(1)
     except Exception as exc:
         try:
             with log_path.open("a", encoding="utf-8") as log:
