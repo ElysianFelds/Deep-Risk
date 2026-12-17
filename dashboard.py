@@ -491,7 +491,7 @@ with tab_setup:
     with st.form("email_alert_form"):
         email_sender = st.text_input("Gmail address", value=current.get("EMAIL_ADDRESS", ""), placeholder="you@gmail.com")
         email_app_password = st.text_input("Gmail App Password", value=current.get("EMAIL_APP_PASSWORD", ""), type="password", help="Create this in your Google Account after enabling 2-Step Verification.")
-        email_recipient = st.text_input("Full signal email recipient", value=current.get("EMAIL_TO", ""), placeholder="you@example.com", help="Optional if you only want phone gateway alerts.")
+        email_recipient = st.text_input("Full signal email recipient", value=current.get("EMAIL_TO", ""), placeholder="you@example.com", help="The destination for complete signal emails.")
         smtp_server = st.text_input("SMTP server", value=current.get("SMTP_SERVER", "smtp.gmail.com"), help="Gmail uses smtp.gmail.com.")
         smtp_port = st.number_input("SMTP port", min_value=1, max_value=65535, value=int(current.get("SMTP_PORT", "587") or 587), step=1)
         save_email = st.form_submit_button("SAVE EMAIL ALERT SETTINGS")
