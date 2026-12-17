@@ -52,24 +52,25 @@ def _pid_is_running(pid_path):
     except (OSError, ValueError):
         return False
 
-def _cockpit_profile_is_running(profile):
-    """Check the dedicated browser profile, not just the short-lived launch process."""
-    env = os.environ.copy()
-    env["DEEPRISK_COCKPIT_PROFILE"] = str(profile.resolve())
-    command = (
-        "$p=$env:DEEPRISK_COCKPIT_PROFILE; "
-        "$found=Get-CimInstance Win32_Process | Where-Object { "
-        "$_.CommandLine -and $_.CommandLine.IndexOf($p,[StringComparison]::OrdinalIgnoreCase) -ge 0 "
-        "} | Select-Object -First 1; if ($found) { exit 0 } else { exit 1 }"
-    )
+def _cockpit_page_is_open(profile):
+    """Return whether the dedicated Edge/Chrome profile has the dashboard page open."""
+    port_file = profile / "DevToolsActivePort"
     try:
-        result = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False, env=env,
-        )
-        return result.returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
+        port = int(port_file.read_text(encoding="ascii").splitlines()[0].strip())
+    except (OSError, ValueError, IndexError):
         return None
+    try:
+        response = requests.get(f"http://127.0.0.1:{port}/json/list", timeout=0.8)
+        response.raise_for_status()
+        targets = response.json()
+        return any(
+            str(target.get("type", "")) == "page"
+            and str(target.get("url", "")).startswith(DASHBOARD_URL)
+            for target in targets
+        )
+    except (requests.RequestException, ValueError, TypeError):
+        return None
+
 
 def _append_session_log(log_path, message):
     try:
@@ -121,42 +122,47 @@ def run_dashboard_session():
         if not browser:
             raise FileNotFoundError("Microsoft Edge or Google Chrome is required to open the cockpit.")
         profile = directory / "CockpitBrowserProfile"
+        profile.mkdir(parents=True, exist_ok=True)
+        active_port_file = profile / "DevToolsActivePort"
+        try:
+            active_port_file.unlink()
+        except OSError:
+            pass
         _append_session_log(log_path, f"Launching browser={browser}; profile={profile}")
         cockpit = subprocess.Popen([
             str(browser), f"--app={DASHBOARD_URL}", f"--user-data-dir={profile}",
-            "--no-first-run", "--no-default-browser-check", "--disable-background-mode",
+            "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check",
+            "--disable-background-mode",
         ], cwd=str(directory), creationflags=WINDOWS_NO_CONSOLE)
         browser_pid.write_text(str(cockpit.pid), encoding="ascii")
         _append_session_log(log_path, f"Browser launcher pid={cockpit.pid}")
 
-        # Edge/Chrome may hand off to another process and exit; track the unique profile instead.
+        # Edge/Chrome may hand off to another process and exit; monitor the actual dashboard page.
         browser_seen = False
-        startup_deadline = time.monotonic() + 20
+        startup_deadline = time.monotonic() + 25
         while time.monotonic() < startup_deadline and server.poll() is None:
-            profile_running = _cockpit_profile_is_running(profile)
-            if profile_running is True:
+            page_open = _cockpit_page_is_open(profile)
+            if page_open is True:
                 browser_seen = True
-                _append_session_log(log_path, "Cockpit browser profile detected.")
-                break
-            if profile_running is None and cockpit.poll() is None:
-                browser_seen = True
-                _append_session_log(log_path, "Profile query unavailable; using browser process handle.")
+                _append_session_log(log_path, "Cockpit dashboard page detected through DevTools.")
                 break
             time.sleep(0.5)
         if not browser_seen:
             raise RuntimeError(
-                f"Cockpit profile was not detected; browser exit code={cockpit.poll()}, "
+                f"Cockpit dashboard page was not detected; browser exit code={cockpit.poll()}, "
                 f"server exit code={server.poll()}."
             )
 
+        missed_checks = 0
         while server.poll() is None:
-            profile_running = _cockpit_profile_is_running(profile)
-            if profile_running is False:
-                _append_session_log(log_path, "Cockpit profile closed; stopping dashboard server.")
-                break
-            if profile_running is None and cockpit.poll() is not None:
-                _append_session_log(log_path, f"Browser process ended (code={cockpit.returncode}); stopping server.")
-                break
+            page_open = _cockpit_page_is_open(profile)
+            if page_open is True:
+                missed_checks = 0
+            else:
+                missed_checks += 1
+                if missed_checks >= 10:
+                    _append_session_log(log_path, "Cockpit dashboard page closed or became unreachable; stopping server.")
+                    break
             time.sleep(1)
     except Exception as exc:
         _append_session_log(log_path, f"SESSION ERROR {type(exc).__name__}: {exc}")
