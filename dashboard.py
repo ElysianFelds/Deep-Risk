@@ -60,6 +60,14 @@ button[data-baseweb="tab"][aria-selected="true"]{color:var(--cyan);border-bottom
 [data-testid="stToggle"] [role="switch"][aria-checked="false"]{background:#304256!important}
 [class*="st-key-enter_simulation"] button{width:154px!important;height:154px!important;min-height:154px!important;border-radius:50%!important;background:radial-gradient(circle at 35% 30%,#173d54,#07101b 68%)!important;border:2px solid #45f4e0!important;color:#dffffb!important;box-shadow:0 0 20px #45f4e044,inset 0 0 20px #45f4e01c!important;white-space:normal!important;line-height:1.4!important}
 [class*="st-key-enter_simulation"] button:hover{border-color:#ff3bba!important;box-shadow:0 0 32px #ff3bba66!important}
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap');
+@keyframes simulation-marquee{to{transform:translateX(-20%)}}
+@keyframes simulation-code{to{transform:translateX(-25%)}}
+[class*="st-key-enter_simulation"] button{position:relative!important;overflow:hidden!important;isolation:isolate!important;font-size:0!important;cursor:pointer}
+[class*="st-key-enter_simulation"] button::before{content:"ENTER THE SIMULATION  ◆  ENTER THE SIMULATION  ◆  ENTER THE SIMULATION  ◆  ENTER THE SIMULATION  ◆  ENTER THE SIMULATION  ◆";position:absolute;left:0;top:44%;white-space:nowrap;color:#edfffc;font:800 10px/1 Orbitron,"Eurostile","Bank Gothic",Consolas,monospace;letter-spacing:.1em;text-shadow:0 0 8px #45f4e0,0 0 18px #45f4e088;animation:simulation-marquee 8s linear infinite;z-index:1;pointer-events:none}
+[class*="st-key-enter_simulation"] button::after{content:"01001011 10100101 // 00110110 01001101 // 11100010 01011001 // 01010110 11001001 // 01001011 10100101 // 00110110 01001101 // 11100010 01011001 // 01010110 11001001";position:absolute;left:0;top:28%;white-space:nowrap;color:rgba(153,255,177,.55);font:7px/1.2 Consolas,"Courier New",monospace;letter-spacing:.24em;text-shadow:0 0 7px #7dff9c;animation:simulation-code 11s linear infinite;z-index:0;pointer-events:none}
+[class*="st-key-enter_simulation"] button:hover::before{color:#fff;text-shadow:0 0 12px #ff3bba,0 0 22px #ff3bba99}
+@media(prefers-reduced-motion:reduce){[class*="st-key-enter_simulation"] button::before,[class*="st-key-enter_simulation"] button::after{animation-duration:24s}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -362,7 +370,7 @@ if not df.empty and "symbol" in df:
 else:
     st.caption("NO TELEMETRY STORED // Run a sweep to populate the signal archive.")
 st.markdown('<div class="panel-heading"><span class="panel-index">04 / PILOT CONSOLE</span><span class="panel-title">Account Controls</span><span class="panel-subtitle">Local Configuration</span></div>', unsafe_allow_html=True)
-tab_account, tab_trades, tab_watch, tab_setup = st.tabs(["Account value", "Log a Fidelity fill", "Watchlist", "Data setup & updates"])
+tab_account, tab_risk, tab_trades, tab_watch, tab_setup = st.tabs(["Account value", "Risk profile", "Log a Fidelity fill", "Watchlist", "Data setup & updates"])
 with tab_account:
     st.write("Enter your latest total account value. It drives position sizing and risk checks.")
     with st.form("equity_form"):
@@ -372,6 +380,62 @@ with tab_account:
         state_store.set_equity(new_equity)
         st.success("Account value saved.")
         st.rerun()
+with tab_risk:
+    st.write("Choose the rule set that matches your account. The default profiles use the risk limits already built into Deep-Risk; Custom lets you match your own account rules.")
+    profile_labels = {"default_margin": "Default — margin account", "default_cash": "Default — cash account", "custom": "Custom risk profile"}
+    stored_profile = config.RISK_PROFILE if config.RISK_PROFILE in profile_labels else ("default_cash" if config.ACCOUNT_TYPE == "cash" else "default_margin")
+    profile_key = st.selectbox("ACTIVE PROFILE", list(profile_labels), index=list(profile_labels).index(stored_profile), format_func=lambda key: profile_labels[key], key="risk_profile_selector")
+    if profile_key in ("default_margin", "default_cash"):
+        selected_account = "margin" if profile_key == "default_margin" else "cash"
+        st.info(f"{profile_labels[profile_key]} // {selected_account.title()} account rules; 1% risk per trade, 3% daily loss pause, 10% peak drawdown pause, 25% position concentration, up to 5 open positions. Short selling stays off.")
+        st.caption("The margin profile applies the configured PDT limit when equity is below the threshold. The cash profile skips PDT and displays a settlement reminder. Check your brokerage's current rules.")
+        if st.button("APPLY SELECTED DEFAULT PROFILE", key="apply_default_risk_profile"):
+            updates = {
+                "RISK_PROFILE": profile_key,
+                "ACCOUNT_TYPE": selected_account,
+                "PDT_THRESHOLD": "25000",
+                "PDT_MAX_DAY_TRADES_PER_5_DAYS": "3",
+                "RISK_PER_TRADE_PCT": "0.01",
+                "MAX_DAILY_LOSS_PCT": "0.03",
+                "MAX_DRAWDOWN_FROM_PEAK_PCT": "0.10",
+                "MAX_POSITION_CONCENTRATION_PCT": "0.25",
+                "MAX_OPEN_POSITIONS": "5",
+                "ALLOW_SHORT_POSITIONS": "false",
+            }
+            env_setup.write_env(updates)
+            env_setup.reload_config()
+            st.success("Default risk profile saved to this computer.")
+            st.rerun()
+    else:
+        with st.form("custom_risk_profile_form"):
+            account_type = st.selectbox("ACCOUNT RULES", ["margin", "cash"], index=0 if config.ACCOUNT_TYPE == "margin" else 1, format_func=lambda value: value.title() + " account")
+            risk_per_trade = st.number_input("Risk per new position (%)", min_value=0.1, max_value=10.0, value=float(config.RISK_PER_TRADE_PCT * 100), step=0.1)
+            max_daily_loss = st.number_input("Daily loss pause (%)", min_value=0.1, max_value=100.0, value=float(config.MAX_DAILY_LOSS_PCT * 100), step=0.1)
+            max_drawdown = st.number_input("Peak drawdown pause (%)", min_value=0.1, max_value=100.0, value=float(config.MAX_DRAWDOWN_FROM_PEAK_PCT * 100), step=0.1)
+            concentration = st.number_input("Maximum position concentration (%)", min_value=1.0, max_value=100.0, value=float(config.MAX_POSITION_CONCENTRATION_PCT * 100), step=1.0)
+            open_limit = st.number_input("Maximum open positions", min_value=1, max_value=100, value=int(config.MAX_OPEN_POSITIONS), step=1)
+            pdt_threshold = st.number_input("PDT equity threshold ($)", min_value=0.0, max_value=1000000.0, value=float(config.PDT_THRESHOLD), step=1000.0, disabled=account_type != "margin")
+            pdt_limit = st.number_input("Day-trade limit in rolling window", min_value=0, max_value=100, value=int(config.PDT_MAX_DAY_TRADES_PER_5_DAYS), step=1, disabled=account_type != "margin")
+            short_allowed = st.checkbox("My margin account is approved for short selling", value=bool(config.ALLOW_SHORT_POSITIONS), disabled=account_type != "margin")
+            save_custom = st.form_submit_button("SAVE CUSTOM PROFILE")
+        if save_custom:
+            updates = {
+                "RISK_PROFILE": "custom",
+                "ACCOUNT_TYPE": account_type,
+                "PDT_THRESHOLD": str(pdt_threshold),
+                "PDT_MAX_DAY_TRADES_PER_5_DAYS": str(pdt_limit),
+                "RISK_PER_TRADE_PCT": str(risk_per_trade / 100),
+                "MAX_DAILY_LOSS_PCT": str(max_daily_loss / 100),
+                "MAX_DRAWDOWN_FROM_PEAK_PCT": str(max_drawdown / 100),
+                "MAX_POSITION_CONCENTRATION_PCT": str(concentration / 100),
+                "MAX_OPEN_POSITIONS": str(open_limit),
+                "ALLOW_SHORT_POSITIONS": "true" if short_allowed and account_type == "margin" else "false",
+            }
+            env_setup.write_env(updates)
+            env_setup.reload_config()
+            st.success("Custom account risk profile saved.")
+            st.rerun()
+        st.caption("Changing these values changes position sizes and which signals pass the risk checks. Verify every setting against your brokerage's rules before scanning.")
 with tab_trades:
     st.write("After placing a trade at Fidelity, log the fill so your position and day-trade counts stay current.")
     with st.form("trade_form"):
