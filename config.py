@@ -136,8 +136,8 @@ API_KEY_REGISTRY = {
 }
 
 # --- Account type (drives which risk rules apply) ---
-# "margin"  -> PDT rule applies if equity < PDT_THRESHOLD
-# "cash"    -> no PDT rule, but settlement / good-faith-violation risk applies
+# "margin" -> optional custom day-trade count guard; current broker rules are not queried
+# "cash"   -> no margin count guard, but settlement / good-faith-violation risk applies
 ACCOUNT_TYPE = os.getenv("ACCOUNT_TYPE", "margin").strip().lower()
 if ACCOUNT_TYPE not in ("margin", "cash"):
     ACCOUNT_TYPE = "margin"
