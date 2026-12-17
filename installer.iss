@@ -1,8 +1,11 @@
 ; Inno Setup installer definition. Build output comes from scripts/build_windows.ps1.
+#ifndef AppVersion
+  #define AppVersion "1.0.0"
+#endif
 [Setup]
 AppId={{E589D992-DB53-4E2E-B034-6B88F895850A}
 AppName=Deep-Risk
-AppVersion=1.0.0
+AppVersion={#AppVersion}
 AppPublisher=ElysianFelds
 DefaultDirName={autopf}\Deep-Risk
 DefaultGroupName=Deep-Risk
