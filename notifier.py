@@ -99,13 +99,7 @@ def maybe_send(new_actionable: list):
         return
     if config.EMAIL_ENABLED and _send(_build_subject(new_actionable), _build_body(new_actionable)):
         print(f"[notifier] Email sent to {config.EMAIL_TO}")
-    if config.SMS_GATEWAY_EMAIL:
-        lines = ["Deep-Risk: new approved signal(s)."]
-        for r in new_actionable:
-            lines.append(f"{r['side']} {r['symbol']} x{r['suggested_qty']} @ ~${r['entry']}; stop ${r['stop']}; target ${r['target']}.")
-        lines.append("Review full details in Signal City. Fidelity orders are manual.")
-        if _send("Deep-Risk signal alert", " ".join(lines), recipient=config.SMS_GATEWAY_EMAIL):
-            print("[notifier] Short alert sent to configured phone gateway.")
+
 
 
 def send_test_email() -> bool:
@@ -116,11 +110,3 @@ def send_test_email() -> bool:
         "a new signal is found."
     )
     return _send("Signal Engine: test email", body)
-
-def send_test_sms() -> bool:
-    """Send a short test to the configured carrier email-to-text address."""
-    return _send(
-        "Deep-Risk test",
-        "Deep-Risk test alert. If this arrived as a text, phone alerts are connected.",
-        recipient=config.SMS_GATEWAY_EMAIL,
-    )
