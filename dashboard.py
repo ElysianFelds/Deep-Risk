@@ -4,6 +4,9 @@ import html
 import io
 import json
 import os
+import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import requests
@@ -51,6 +54,7 @@ button[data-baseweb="tab"][aria-selected="true"]{color:var(--cyan);border-bottom
 .ticker-rail{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:7px 11px;margin:0 0 10px;background:#08111d;border:1px solid #183247;color:#87a0b8;font:700 .62rem/1.3 Consolas,monospace;letter-spacing:.12em}.ticker-rail b{color:var(--cyan)}.safety-strip{padding:7px 11px;margin:0 0 12px;background:rgba(68,43,13,.25);border:1px solid #8c652f;border-left:3px solid var(--amber);color:#d8c49e;font-size:.73rem;letter-spacing:.025em}
 .panel-heading{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:6px 0 9px;padding-bottom:7px;border-bottom:1px solid #1b374e}.panel-index{font:800 .62rem Consolas,monospace;letter-spacing:.14em;color:var(--pink)}.panel-title{font-size:.83rem;font-weight:900;letter-spacing:.15em;color:#eaf4ff;text-transform:uppercase}.panel-subtitle{margin-left:auto;font:700 .6rem Consolas,monospace;letter-spacing:.13em;color:#728ba5;text-transform:uppercase}
 .mission-cell{min-height:38px;padding:7px 9px;background:#091725;border:1px solid #1b374e;border-left:2px solid #28435a;color:#a6bacd;font:700 .66rem Consolas,monospace;letter-spacing:.08em}.mission-cell.ready{border-left-color:var(--cyan);color:#dcfff9}.mission-cell.wait{border-left-color:#617288}
+.calibration-label{color:#050810!important;background:#45f4e0;padding:7px 11px;margin:0 0 4px;font:900 .72rem Consolas,monospace;letter-spacing:.16em;border-left:4px solid #ff3bba}
 @media(max-width:850px){[data-testid="stMainBlockContainer"]{padding:8px 10px 24px}.hero-side{display:none}.hud-readouts{gap:8px}}
 </style>
 """, unsafe_allow_html=True)
@@ -137,7 +141,8 @@ signals_ready = os.path.exists(config.SIGNAL_LOG_CSV) and os.path.getsize(config
 mission_steps = [equity > 0, watchlist_ready, signals_ready]
 complete = sum(mission_steps)
 st.markdown('<div class="panel-heading"><span class="panel-index">CALIBRATION / 00</span><span class="panel-title">Flight Deck Setup</span><span class="panel-subtitle">Progress tracks setup, not trading</span></div>', unsafe_allow_html=True)
-st.progress(complete / len(mission_steps), text=f"SYSTEM CALIBRATION  //  {complete} OF 3 CHECKS")
+st.markdown(f'<div class="calibration-label">SYSTEM CALIBRATION // {complete} OF 3 CHECKS</div>', unsafe_allow_html=True)
+st.progress(complete / len(mission_steps))
 m1,m2,m3 = st.columns(3)
 for cell, ready, label in zip((m1,m2,m3), mission_steps, ("01 / BALANCE SYNC","02 / WATCHLIST LOCK","03 / FIRST SIGNAL SWEEP")):
     cell.markdown(f'<div class="mission-cell {"ready" if ready else "wait"}">{"● READY" if ready else "○ WAITING"} &nbsp; {label}</div>', unsafe_allow_html=True)
