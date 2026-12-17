@@ -135,7 +135,7 @@ class DeepRiskManager:
                 self.status.set("You have the latest version.")
                 return
             if not messagebox.askyesno("Update available",
-                    f"Deep-Risk {newest} is available (installed: {current}).\n\nDownload and run the installer now? Your settings and account data will be kept."):
+                    f"Deep-Risk {newest} is available (installed: {current}).\n\nDownload and apply the update now? Control Center will close briefly, Windows may ask for permission, and Control Center will reopen when finished. Your saved data will be kept."):
                 self.status.set("Update postponed.")
                 return
             self.download_and_install(asset["browser_download_url"], newest)
