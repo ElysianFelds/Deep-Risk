@@ -103,7 +103,7 @@ def run_dashboard_session():
         if cockpit is not None and cockpit.poll() is None:
             try:
                 subprocess.run(
-                    [str(Path(os.environ.get("SYSTEMROOT", r"C:\\Windows")) / "System32" / "taskkill.exe"),
+                    [str(Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32" / "taskkill.exe"),
                      "/PID", str(cockpit.pid), "/T", "/F"],
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10, check=False,
                 )
