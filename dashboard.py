@@ -56,6 +56,10 @@ button[data-baseweb="tab"][aria-selected="true"]{color:var(--cyan);border-bottom
 .mission-cell{min-height:38px;padding:7px 9px;background:#091725;border:1px solid #1b374e;border-left:2px solid #28435a;color:#a6bacd;font:700 .66rem Consolas,monospace;letter-spacing:.08em}.mission-cell.ready{border-left-color:var(--cyan);color:#dcfff9}.mission-cell.wait{border-left-color:#617288}
 .calibration-label{color:#050810!important;background:#45f4e0;padding:7px 11px;margin:0 0 4px;font:900 .72rem Consolas,monospace;letter-spacing:.16em;border-left:4px solid #ff3bba}
 @media(max-width:850px){[data-testid="stMainBlockContainer"]{padding:8px 10px 24px}.hero-side{display:none}.hud-readouts{gap:8px}}
+[data-testid="stToggle"] [role="switch"][aria-checked="true"]{background:#45f4e0!important;box-shadow:0 0 12px #45f4e077}
+[data-testid="stToggle"] [role="switch"][aria-checked="false"]{background:#304256!important}
+[class*="st-key-enter_simulation"] button{width:154px!important;height:154px!important;min-height:154px!important;border-radius:50%!important;background:radial-gradient(circle at 35% 30%,#173d54,#07101b 68%)!important;border:2px solid #45f4e0!important;color:#dffffb!important;box-shadow:0 0 20px #45f4e044,inset 0 0 20px #45f4e01c!important;white-space:normal!important;line-height:1.4!important}
+[class*="st-key-enter_simulation"] button:hover{border-color:#ff3bba!important;box-shadow:0 0 32px #ff3bba66!important}
 </style>
 """, unsafe_allow_html=True)
 
@@ -410,9 +414,4 @@ with tab_setup:
     st.write("**Updates & maintenance**")
     st.write("Updates and uninstall are managed from the Deep-Risk Control Center. Close the dashboard and choose **Check for Updates** there to apply the newest release automatically.")
     st.link_button("View release notes", "https://github.com/ElysianFelds/Deep-Risk/releases")
-    st.caption("Uninstall from Windows Settings → Apps → Deep-Risk. Your local settings, API keys, and logs are preserved.").calibration-label{color:#050810!important;background:#45f4e0;padding:7px 11px;margin:0 0 4px;font:900 .72rem Consolas,monospace;letter-spacing:.16em;border-left:4px solid #ff3bba}
-[data-testid="stToggle"] [role="switch"][aria-checked="true"]{background:#45f4e0!important;box-shadow:0 0 12px #45f4e077}
-[data-testid="stToggle"] [role="switch"][aria-checked="false"]{background:#304256!important}
-[class*="st-key-enter_simulation"] button{width:154px!important;height:154px!important;min-height:154px!important;border-radius:50%!important;background:radial-gradient(circle at 35% 30%,#173d54,#07101b 68%)!important;border:2px solid #45f4e0!important;color:#dffffb!important;box-shadow:0 0 20px #45f4e044,inset 0 0 20px #45f4e01c!important;white-space:normal!important;line-height:1.4!important}
-[class*="st-key-enter_simulation"] button:hover{border-color:#ff3bba!important;box-shadow:0 0 32px #ff3bba66!important}
-
+    st.caption("Uninstall from Windows Settings → Apps → Deep-Risk. Your local settings, API keys, and logs are preserved.")
