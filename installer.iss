@@ -9,7 +9,8 @@ AppVersion={#AppVersion}
 AppPublisher=ElysianFelds
 DefaultDirName={autopf}\Deep-Risk
 DefaultGroupName=Deep-Risk
-UninstallDisplayIcon={app}\DeepRisk.exe
+UninstallDisplayName=Deep-Risk
+UninstallDisplayIcon={app}\DeepRiskManager.exe
 OutputDir=dist
 OutputBaseFilename=Deep-Risk-Setup
 Compression=lzma2
@@ -20,19 +21,21 @@ PrivilegesRequired=admin
 DisableProgramGroupPage=yes
 CloseApplications=yes
 RestartApplications=no
+SetupLogging=yes
 
 [Files]
-Source: "dist\DeepRisk\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist\DeepRiskManager\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist\DeepRiskDashboard\*"; DestDir: "{app}\DeepRiskDashboard"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\Deep-Risk"; Filename: "{app}\DeepRisk.exe"
-Name: "{autodesktop}\Deep-Risk"; Filename: "{app}\DeepRisk.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Deep-Risk Control Center"; Filename: "{app}\DeepRiskManager.exe"
+Name: "{autodesktop}\Deep-Risk"; Filename: "{app}\DeepRiskManager.exe"; Tasks: desktopicon
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
 
 [Run]
-Filename: "{app}\DeepRisk.exe"; Description: "Launch Deep-Risk"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\DeepRiskManager.exe"; Description: "Open the Deep-Risk control center"; Flags: postinstall nowait skipifsilent
 
 [Code]
 function InitializeUninstall(): Boolean;
