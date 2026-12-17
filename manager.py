@@ -3,8 +3,6 @@ import os
 import subprocess
 import sys
 import tempfile
-import threading
-import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox
@@ -165,10 +163,8 @@ class DeepRiskManager:
         if not uninstaller.exists():
             messagebox.showerror("Uninstaller not found", "The uninstaller is missing. Re-run the setup file to repair the installation.")
             return
-        if not messagebox.askyesno("Uninstall Deep-Risk",
-                "Remove the Deep-Risk application? Your settings, API keys, account data, and logs will be kept."):
-            return
         try:
+            # The native uninstaller provides the single confirmation prompt and explains data retention.
             subprocess.Popen([str(uninstaller)], cwd=str(install_dir()))
             self.root.after(500, self.root.destroy)
         except OSError as exc:
