@@ -51,15 +51,19 @@ def read_signals():
         return pd.DataFrame()
     try:
         try:
-            df = pd.read_csv(path, encoding="utf-8-sig")
+            with open(path, "r", encoding="utf-8-sig", newline="") as source:
+                csv_text = source.read()
         except UnicodeDecodeError:
-            # Earlier Windows builds wrote CSV using the local Windows code page (often cp1252).
-            df = pd.read_csv(path, encoding="cp1252")
+            # Earlier Windows builds wrote with the local code page, usually cp1252.
+            with open(path, "r", encoding="cp1252", newline="") as source:
+                csv_text = source.read()
+        df = pd.read_csv(io.StringIO(csv_text))
         for col in ("entry", "stop", "target", "suggested_qty", "adx", "bb_width_pct"):
             if col in df:
                 df[col] = pd.to_numeric(df[col], errors="coerce")
         return df
-    except (OSError, pd.errors.ParserError):
+    except (OSError, UnicodeDecodeError, pd.errors.ParserError, ValueError):
+        st.warning("Signal history could not be read. Your saved data was left untouched.")
         return pd.DataFrame()
 
 def money(value):
