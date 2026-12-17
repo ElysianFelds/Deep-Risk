@@ -23,6 +23,8 @@ import state_store
 st.set_page_config(page_title="Deep-Risk | Signal City", page_icon="🛡️", layout="wide", initial_sidebar_state="collapsed")
 st.markdown("""
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap');
+
 :root{color-scheme:dark;--void:#050810;--panel:#091321;--panel2:#0d1b2a;--line:#1b3851;--cyan:#45f4e0;--blue:#47a9ff;--pink:#ff3bba;--amber:#ffbf4d;--red:#ff4668;--text:#edf5ff;--muted:#839ab2}
 .stApp{background:radial-gradient(ellipse at 44% -12%,rgba(14,99,130,.28),transparent 44%),radial-gradient(ellipse at 100% 52%,rgba(98,19,88,.12),transparent 36%),linear-gradient(145deg,#08101b 0%,#050810 68%,#090916 100%);color:var(--text)}
 .stApp:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.20;background-image:linear-gradient(rgba(58,129,167,.11) 1px,transparent 1px),linear-gradient(90deg,rgba(58,129,167,.11) 1px,transparent 1px),repeating-linear-gradient(0deg,transparent 0 4px,rgba(255,255,255,.025) 5px);background-size:42px 42px,42px 42px,100% 6px}
@@ -60,7 +62,6 @@ button[data-baseweb="tab"][aria-selected="true"]{color:var(--cyan);border-bottom
 [data-testid="stToggle"] [role="switch"][aria-checked="false"]{background:#304256!important}
 [class*="st-key-enter_simulation"] button{width:154px!important;height:154px!important;min-height:154px!important;border-radius:50%!important;background:radial-gradient(circle at 35% 30%,#173d54,#07101b 68%)!important;border:2px solid #45f4e0!important;color:#dffffb!important;box-shadow:0 0 20px #45f4e044,inset 0 0 20px #45f4e01c!important;white-space:normal!important;line-height:1.4!important}
 [class*="st-key-enter_simulation"] button:hover{border-color:#ff3bba!important;box-shadow:0 0 32px #ff3bba66!important}
-@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap');
 @keyframes simulation-marquee{to{transform:translateX(-20%)}}
 @keyframes simulation-code{to{transform:translateX(-25%)}}
 [class*="st-key-enter_simulation"] button{position:relative!important;overflow:hidden!important;isolation:isolate!important;font-size:0!important;cursor:pointer}
