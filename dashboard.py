@@ -80,6 +80,19 @@ c3.metric("From your high point", f"{drawdown:.1f}%", help="How far the entered 
 c4.metric("Day trades counted", f"{day_trades} / 3", help="Approximate rolling count from trades you logged; account rules vary.")
 st.caption(f"Market data sources: {sources} · Local data folder: {os.getcwd()}")
 
+# Gentle first-run progression; it rewards setup and learning, never trading activity.
+watchlist_ready = bool(load_watchlist())
+signals_ready = os.path.exists(config.SIGNAL_LOG_CSV) and os.path.getsize(config.SIGNAL_LOG_CSV) > 0
+mission_steps = [equity > 0, watchlist_ready, signals_ready]
+complete = sum(mission_steps)
+st.subheader("🗺️ First-run mission trail")
+st.progress(complete / len(mission_steps), text=f"{complete} of 3 setup steps complete")
+m1, m2, m3 = st.columns(3)
+m1.write(("✅" if mission_steps[0] else "⬜") + " **Set account value**")
+m2.write(("✅" if mission_steps[1] else "⬜") + " **Choose watchlist**")
+m3.write(("✅" if mission_steps[2] else "⬜") + " **Run your first scan**")
+st.caption("Progress tracks setup and learning only. It never rewards taking more trades.")
+
 st.divider()
 left, right = st.columns([1.4, 1])
 with left:
@@ -112,6 +125,18 @@ with right:
 **HOLD** means the strategy did not find an entry right now.
 
 Suggested shares are calculated using your entered account value and the stop distance. Keep your account details up to date.
+""")
+    with st.expander("🧠 Quick lessons: the dashboard in plain language"):
+        st.markdown("""
+**Market regime** is the market's current “weather”: trending, ranging, or choppy.
+
+**Strategy** is the set of rules the engine selected for that weather.
+
+**Stop level** is the price where the plan says to exit to limit a loss. A stop price cannot guarantee the final fill price.
+
+**Position size** is the number of shares that fit the risk settings you chose.
+
+**Drawdown** is how far the account value is below its recorded high point.
 """)
 
 st.divider()
