@@ -65,6 +65,7 @@ button[data-baseweb="tab"][aria-selected="true"]{color:var(--cyan);border-bottom
 @keyframes simulation-marquee{to{transform:translateX(-20%)}}
 @keyframes simulation-code{to{transform:translateX(-25%)}}
 [class*="st-key-enter_simulation"] button{position:relative!important;overflow:hidden!important;isolation:isolate!important;font-size:0!important;cursor:pointer}
+[class*="st-key-enter_simulation"] button > *{visibility:hidden!important}
 [class*="st-key-enter_simulation"] button::before{content:"ENTER THE SIMULATION  ◆  ENTER THE SIMULATION  ◆  ENTER THE SIMULATION  ◆  ENTER THE SIMULATION  ◆  ENTER THE SIMULATION  ◆";position:absolute;left:0;top:44%;white-space:nowrap;color:#edfffc;font:800 10px/1 Orbitron,"Eurostile","Bank Gothic",Consolas,monospace;letter-spacing:.1em;text-shadow:0 0 8px #45f4e0,0 0 18px #45f4e088;animation:simulation-marquee 8s linear infinite;z-index:1;pointer-events:none}
 [class*="st-key-enter_simulation"] button::after{content:"01001011 10100101 // 00110110 01001101 // 11100010 01011001 // 01010110 11001001 // 01001011 10100101 // 00110110 01001101 // 11100010 01011001 // 01010110 11001001";position:absolute;left:0;top:28%;white-space:nowrap;color:rgba(153,255,177,.55);font:7px/1.2 Consolas,"Courier New",monospace;letter-spacing:.24em;text-shadow:0 0 7px #7dff9c;animation:simulation-code 11s linear infinite;z-index:0;pointer-events:none}
 [class*="st-key-enter_simulation"] button:hover::before{color:#fff;text-shadow:0 0 12px #ff3bba,0 0 22px #ff3bba99}
@@ -486,6 +487,7 @@ with tab_setup:
     st.divider()
     st.subheader("GMAIL // SIGNAL ALERTS")
     st.caption("Gmail sends an alert when a new approved signal appears. Use a Google App Password; your normal Gmail password will not work.")
+    st.link_button("GENERATE GMAIL APP PASSWORD", "https://myaccount.google.com/apppasswords", help="Google requires 2-Step Verification for App Passwords.")
     with st.form("email_alert_form"):
         email_sender = st.text_input("Gmail address", value=current.get("EMAIL_ADDRESS", ""), placeholder="you@gmail.com")
         email_app_password = st.text_input("Gmail App Password", value=current.get("EMAIL_APP_PASSWORD", ""), type="password", help="Create this in your Google Account after enabling 2-Step Verification.")
@@ -514,36 +516,9 @@ with tab_setup:
         except Exception as exc:
             st.error("Email test failed: " + str(exc))
 
-    st.subheader("PHONE // OPTIONAL TEXT ALERT")
-    st.write("If your carrier supports email-to-text, enter its gateway email address. A phone number alone is not enough; ask your carrier for the gateway address. Delivery is carrier-dependent and may be retired, so test it and keep email alerts as a backup.")
-    with st.form("sms_gateway_form"):
-        sms_gateway = st.text_input("Carrier email-to-text address", value=current.get("SMS_GATEWAY_EMAIL", ""), placeholder="carrier gateway address")
-        save_sms_gateway = st.form_submit_button("SAVE PHONE ALERT")
-    if save_sms_gateway:
-        env_setup.write_env({"SMS_GATEWAY_EMAIL": sms_gateway.strip()})
-        env_setup.reload_config()
-        st.success("Phone alert destination saved locally.")
-        st.rerun()
-    if config.SMS_GATEWAY_EMAIL:
-        st.caption("Text alerts are brief: signal, quantity, entry, stop, and target. Delivery depends on the carrier gateway.")
-        if st.button("SEND TEST TEXT", key="test_sms_alert", disabled=not config.EMAIL_SMTP_ENABLED):
-            try:
-                import notifier
-                if notifier.send_test_sms():
-                    st.success("Test text sent to the carrier gateway. Check your phone.")
-                else:
-                    st.error("Test text could not be sent. Check Gmail SMTP and the carrier gateway address.")
-            except Exception as exc:
-                st.error("Text test failed: " + str(exc))
-    elif not config.EMAIL_SMTP_ENABLED:
-        st.caption("Save Gmail sender and App Password settings first to enable phone alerts.")
+    st.subheader("PHONE // NOT READY FOR SETUP")
+    st.warning("Phone text alerts are not ready to set up in this build. Gmail signal emails are available now; carrier delivery still needs validation.")
 
-    with st.expander("WHAT ELSE IS IN THE ORIGINAL CLI?"):
-        st.markdown("""
-**Already represented here:** one-time and continuous scans, account equity, manual Fidelity fills, watchlist, risk status, Alpaca paper auto-execution, and the Alpaca simulation view.
-
-**Other CLI features still missing from the dashboard:** setup for alternate market-data providers (Finnhub, Twelve Data, Alpha Vantage, Polygon, Tiingo, and Financial Modeling Prep); importing Fidelity history CSV for older trade/day-trade records; and the CLI's full help/config summary. Short-selling eligibility is included in the Custom risk profile. Continuous scan is market-hours only here; the CLI has a testing override.
-""")
     st.write("**Updates & maintenance**")
     st.write("Updates and uninstall are managed from the Deep-Risk Control Center. Close the dashboard and choose **Check for Updates** there to apply the newest release automatically.")
     st.link_button("View release notes", "https://github.com/ElysianFelds/Deep-Risk/releases")
