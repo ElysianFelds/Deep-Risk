@@ -224,19 +224,21 @@ with scan_col:
     with st.container(border=True):
         st.markdown('<div class="panel-heading"><span class="panel-index">TARGET ARRAY</span><span class="panel-title">Watchlist Scan</span></div>', unsafe_allow_html=True)
         st.markdown(f'<div class="ticker-rail">TRACKS &nbsp; <b>{watchlist_display}</b></div>', unsafe_allow_html=True)
-        continuous = st.toggle("CONTINUOUS SCAN", key="continuous_scan", help="Automatically sweep during regular US market hours.")
-        cadence = st.selectbox("SCAN INTERVAL", [1, 5, 15], index=1, format_func=lambda n: f"Every {n} minute" if n == 1 else f"Every {n} minutes", disabled=not continuous)
         paper_ready = bool(config.USE_ALPACA and config.ALPACA_PAPER)
-        paper_auto = st.toggle("PAPER AUTO-TRADING", value=bool(config.ALPACA_AUTO_EXECUTE), key="paper_auto_toggle", disabled=not paper_ready, help="Submit approved new signals to Alpaca PAPER only. Requires paper API keys.")
+        control_sweep, control_continuous, control_paper = st.columns([1.35,1,1])
+        with control_sweep:
+            manual_scan = st.button("▶  INITIATE WATCHLIST SWEEP", type="primary", use_container_width=True)
+        with control_continuous:
+            continuous = st.toggle("CONTINUOUS SCAN", key="continuous_scan", help="Automatically sweep during regular US market hours.")
+        with control_paper:
+            paper_auto = st.toggle("PAPER AUTO-TRADING", value=bool(config.ALPACA_AUTO_EXECUTE), key="paper_auto_toggle", disabled=not paper_ready, help="Submit approved new signals to Alpaca PAPER only. Requires paper API keys.")
+        cadence = st.selectbox("SCAN INTERVAL", [1, 5, 15], index=1, format_func=lambda n: f"Every {n} minute" if n == 1 else f"Every {n} minutes", disabled=not continuous)
         if not paper_ready:
             st.caption("Paper auto-trading unlocks after Alpaca paper keys are saved.")
         if paper_auto != bool(config.ALPACA_AUTO_EXECUTE):
             env_setup.write_env({"ALPACA_AUTO_EXECUTE": "true" if paper_auto else "false", "ALPACA_PAPER": "true"})
             env_setup.reload_config()
             st.rerun()
-        scan_col_button, scan_status = st.columns([1.5,1])
-        with scan_col_button:
-            manual_scan = st.button("▶  INITIATE WATCHLIST SWEEP", type="primary", use_container_width=True)
         if manual_scan:
             if not watchlist:
                 st.warning("Add at least one ticker to the watchlist first.")
