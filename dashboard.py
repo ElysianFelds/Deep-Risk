@@ -542,7 +542,7 @@ with tab_setup:
         st.markdown("""
 **Already represented here:** one-time and continuous scans, account equity, manual Fidelity fills, watchlist, risk status, Alpaca paper auto-execution, and the Alpaca simulation view.
 
-**Other CLI features still missing from the dashboard:** setup for alternate market-data providers (Finnhub, Twelve Data, Alpha Vantage, Polygon, Tiingo, and Financial Modeling Prep); importing Fidelity history CSV for older trade/day-trade records; the explicit short-selling switch; and the CLI's full help/config summary. Continuous scan is market-hours only here; the CLI has a testing override.
+**Other CLI features still missing from the dashboard:** setup for alternate market-data providers (Finnhub, Twelve Data, Alpha Vantage, Polygon, Tiingo, and Financial Modeling Prep); importing Fidelity history CSV for older trade/day-trade records; and the CLI's full help/config summary. Short-selling eligibility is included in the Custom risk profile. Continuous scan is market-hours only here; the CLI has a testing override.
 """)
     st.write("**Updates & maintenance**")
     st.write("Updates and uninstall are managed from the Deep-Risk Control Center. Close the dashboard and choose **Check for Updates** there to apply the newest release automatically.")
