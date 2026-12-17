@@ -43,10 +43,13 @@ procedure StopDeepRiskProcesses();
 var
   ResultCode: Integer;
 begin
-  { Stop the manager tree first so its cockpit supervisor also closes its browser window. }
+  { Close only the dedicated cockpit browser profile, preserving normal browser windows. }
+  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$p=Join-Path $env:APPDATA ''DeepRisk\CockpitBrowserProfile''; Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($p,[StringComparison]::OrdinalIgnoreCase) -ge 0 } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM DeepRiskManager.exe /T /F',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Exec(ExpandConstant('{sys}\\taskkill.exe'), '/IM DeepRiskDashboard.exe /T /F',
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM DeepRiskDashboard.exe /T /F',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Sleep(750);
 end;
