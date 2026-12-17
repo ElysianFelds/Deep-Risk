@@ -146,6 +146,7 @@ if RISK_PROFILE not in ("default_margin", "default_cash", "custom"):
     RISK_PROFILE = "custom"
 PDT_THRESHOLD = _env_float("PDT_THRESHOLD", 25_000.00)
 PDT_MAX_DAY_TRADES_PER_5_DAYS = _env_int("PDT_MAX_DAY_TRADES_PER_5_DAYS", 3)
+DAY_TRADE_GUARD_ENABLED = os.getenv("DAY_TRADE_GUARD_ENABLED", "false").strip().lower() == "true"
 
 # --- Risk engine parameters (retail Fidelity account, NOT a prop-firm rule set) ---
 RISK_PER_TRADE_PCT = _env_float("RISK_PER_TRADE_PCT", 0.01)
