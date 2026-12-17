@@ -7,7 +7,11 @@ python -m pip install -r requirements.txt
 python -m streamlit run dashboard.py
 ```
 
-The dashboard reads the existing signal CSV and state store. It offers one-time scans, plain-language signal explanations, account value and fill entry, watchlist editing, a beginner mission trail, and a signal history chart. It does not change the signal or risk calculations. An approved signal is not a promise or a command to trade.
+The dashboard reads the existing signal CSV and state store. It offers manual or market-hours continuous scans, account value and Fidelity fill entry, watchlist editing, a beginner mission trail, signal-history charts, and a separate Alpaca paper simulation view. The circular simulation control uses a moving cyberpunk marquee and code effect.
+
+Account Controls includes default margin and cash profiles and an editable Custom profile for risk-per-position, daily-loss pause, drawdown pause, concentration, open positions, and an optional same-day round-trip count guard. Fidelity's current margin flow uses intraday margin; Deep-Risk cannot read Fidelity's live intraday margin, so confirm brokerage rules and use the risk settings as local decision-support controls. The count guard is off in the default margin profile.
+
+Gmail signal alerts can be configured in **Data setup & updates** with a Gmail App Password and tested there. Optional phone alerts can send a short message to a carrier email-to-text gateway. Carrier support varies; test delivery and keep email enabled as a backup. Fidelity orders remain manual; Alpaca paper execution is separate and uses simulated funds.
 
 ## Windows setup and control center
 
