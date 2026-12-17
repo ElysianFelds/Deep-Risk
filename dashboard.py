@@ -1,5 +1,6 @@
 """A friendly cyberpunk dashboard for Deep-Risk's existing signal and risk engine."""
 import contextlib
+import html
 import io
 import json
 import os
@@ -97,7 +98,7 @@ st.markdown("""
   <div class="brand-lockup"><div class="brand-mark">DR</div><div><div class="brand-eyebrow">DEEP-RISK // SIGNAL CITY</div><div class="brand-title">TACTICAL RISK INTERFACE</div></div></div>
   <div class="hud-readouts">
     <span class="hud-readout"><i class="hud-dot"></i>LOCAL CORE <b>ONLINE</b></span>
-    <span class="hud-readout">FEEED MODE <b>MONITOR</b></span>
+    <span class="hud-readout">SCAN MODE <b>MANUAL</b></span>
     <span class="hud-readout">ORDERS <b>FIDELITY / MANUAL</b></span>
   </div>
 </div>
@@ -111,14 +112,15 @@ day_trades = state_store.day_trade_count_last_5_sessions(state)
 drawdown = (equity - peak) / peak * 100 if peak else 0
 sources = ", ".join(data_fetcher.active_sources()) or "Not configured"
 watchlist = load_watchlist()
-feed_label = sources.upper()
+feed_label = html.escape(sources.upper())
+watchlist_display = html.escape(", ".join(watchlist) if watchlist else "NO TRACKS SET")
 
 st.markdown(f"""
 <div class="hero-row">
   <div><div class="hero-kicker">SYSTEM 01 / MARKET OPERATIONS</div><div class="hero-title">SIGNAL CITY</div><div class="hero-subtitle">Risk telemetry // signal watch // pilot controls</div></div>
-  <div class="hero-side">RISK ENGINE &nbsp; <b>ARMED</b><br>EXECUTION &nbsp; <b>MANUAL ONLY</b></div>
+  <div class="hero-side">RISK ENGINE &nbsp; <b>READY</b><br>EXECUTION &nbsp; <b>MANUAL ONLY</b></div>
 </div>
-<div class="ticker-rail"><span>WATCHLIST TRACKS &nbsp; <b>{", ".join(watchlist) if watchlist else "NO TRACKS SET"}</b></span><span>DATA LINK &nbsp; <b>{feed_label}</b></span><span>LOCAL MONITOR &nbsp; <b>ACTIVE</b></span></div>
+<div class="ticker-rail"><span>WATCHLIST TRACKS &nbsp; <b>{watchlist_display}</b></span><span>DATA LINK &nbsp; <b>{feed_label}</b></span><span>SCAN CYCLE &nbsp; <b>ON DEMAND</b></span></div>
 <div class="safety-strip"><b>SAFETY INTERLOCK</b> &nbsp; Signals are decision support, not instructions. Fidelity orders are placed manually. Alpaca paper orders use simulated funds.</div>
 """, unsafe_allow_html=True)
 
@@ -145,7 +147,7 @@ scan_col, monitor_col = st.columns([1.2,1])
 with scan_col:
     with st.container(border=True):
         st.markdown('<div class="panel-heading"><span class="panel-index">TARGET ARRAY</span><span class="panel-title">Watchlist Scan</span></div>', unsafe_allow_html=True)
-        st.markdown(f'<div class="ticker-rail">TRACKS &nbsp; <b>{", ".join(watchlist) if watchlist else "NO TRACKS SET"}</b></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="ticker-rail">TRACKS &nbsp; <b>{watchlist_display}</b></div>', unsafe_allow_html=True)
         if st.button("▶  INITIATE WATCHLIST SWEEP", type="primary", use_container_width=True):
             if not watchlist:
                 st.warning("Add at least one ticker to the watchlist first.")
