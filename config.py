@@ -68,7 +68,6 @@ ALPACA_AUTO_EXECUTE = os.getenv("ALPACA_AUTO_EXECUTE", "false").lower() == "true
 EMAIL_ADDRESS = os.getenv("EMAIL_ADDRESS", "")
 EMAIL_APP_PASSWORD = os.getenv("EMAIL_APP_PASSWORD", "")
 EMAIL_TO = os.getenv("EMAIL_TO", "")
-SMS_GATEWAY_EMAIL = os.getenv("SMS_GATEWAY_EMAIL", "")
 SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.gmail.com")
 SMTP_PORT = _env_int("SMTP_PORT", 587)
 EMAIL_SMTP_ENABLED = bool(EMAIL_ADDRESS and EMAIL_APP_PASSWORD)
