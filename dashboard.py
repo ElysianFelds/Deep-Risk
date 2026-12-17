@@ -475,6 +475,37 @@ with tab_setup:
         st.success("Keys saved locally. Paper mode remains enabled.")
         st.rerun()
     st.link_button("Create a free Alpaca paper account", "https://alpaca.markets")
+
+    st.divider()
+    st.subheader("GMAIL // SIGNAL ALERTS")
+    st.caption("Gmail sends an alert when a new approved signal appears. Use a Google App Password; your normal Gmail password will not work.")
+    with st.form("email_alert_form"):
+        email_sender = st.text_input("Gmail address", value=current.get("EMAIL_ADDRESS", ""), placeholder="you@gmail.com")
+        email_app_password = st.text_input("Gmail App Password", value=current.get("EMAIL_APP_PASSWORD", ""), type="password", help="Create this in your Google Account after enabling 2-Step Verification.")
+        email_recipient = st.text_input("Full signal email recipient", value=current.get("EMAIL_TO", ""), placeholder="you@example.com", help="Optional if you only want phone gateway alerts.")
+        smtp_server = st.text_input("SMTP server", value=current.get("SMTP_SERVER", "smtp.gmail.com"), help="Gmail uses smtp.gmail.com.")
+        smtp_port = st.number_input("SMTP port", min_value=1, max_value=65535, value=int(current.get("SMTP_PORT", "587") or 587), step=1)
+        save_email = st.form_submit_button("SAVE EMAIL ALERT SETTINGS")
+    if save_email:
+        env_setup.write_env({
+            "EMAIL_ADDRESS": email_sender.strip(),
+            "EMAIL_APP_PASSWORD": email_app_password.strip(),
+            "EMAIL_TO": email_recipient.strip(),
+            "SMTP_SERVER": smtp_server.strip() or "smtp.gmail.com",
+            "SMTP_PORT": str(int(smtp_port)),
+        })
+        env_setup.reload_config()
+        st.success("Email alert settings saved locally.")
+        st.rerun()
+    if config.EMAIL_ENABLED and st.button("SEND TEST EMAIL", key="test_email_alert"):
+        try:
+            import notifier
+            if notifier.send_test_email():
+                st.success("Test email sent. Check your inbox and spam folder.")
+            else:
+                st.error("Test email could not be sent. Check the SMTP settings.")
+        except Exception as exc:
+            st.error("Email test failed: " + str(exc))
     st.write("**Updates & maintenance**")
     st.write("Updates and uninstall are managed from the Deep-Risk Control Center. Close the dashboard and choose **Check for Updates** there to apply the newest release automatically.")
     st.link_button("View release notes", "https://github.com/ElysianFelds/Deep-Risk/releases")
