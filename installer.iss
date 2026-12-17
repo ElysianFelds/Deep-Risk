@@ -44,7 +44,7 @@ var
   ResultCode: Integer;
 begin
   { Stop the manager tree first so its cockpit supervisor also closes its browser window. }
-  Exec(ExpandConstant('{sys}\\taskkill.exe'), '/IM DeepRiskManager.exe /T /F',
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM DeepRiskManager.exe /T /F',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Exec(ExpandConstant('{sys}\\taskkill.exe'), '/IM DeepRiskDashboard.exe /T /F',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
