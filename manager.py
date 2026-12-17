@@ -5,6 +5,8 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import tkinter as tk
 from tkinter import ttk
 from pathlib import Path
@@ -28,6 +30,96 @@ def app_version():
 
 def data_dir():
     return Path(os.environ.get("APPDATA", str(Path.home()))) / "DeepRisk"
+
+def _cockpit_browser():
+    candidates = []
+    for root in (os.environ.get("PROGRAMFILES(X86)"), os.environ.get("PROGRAMFILES"), os.environ.get("LOCALAPPDATA")):
+        if root:
+            base = Path(root)
+            candidates.extend([
+                base / "Microsoft" / "Edge" / "Application" / "msedge.exe",
+                base / "Google" / "Chrome" / "Application" / "chrome.exe",
+            ])
+    return next((path for path in candidates if path.exists()), None)
+
+def _pid_is_running(pid_path):
+    try:
+        pid = int(pid_path.read_text(encoding="ascii").strip())
+        if pid <= 0:
+            return False
+        os.kill(pid, 0)
+        return True
+    except (OSError, ValueError):
+        return False
+
+def run_dashboard_session():
+    """Own the dashboard server for exactly as long as its cockpit window is open."""
+    directory = data_dir()
+    directory.mkdir(parents=True, exist_ok=True)
+    session_pid = directory / "dashboard_session.pid"
+    browser_pid = directory / "cockpit.pid"
+    server = None
+    cockpit = None
+    log_path = directory / "dashboard-session.log"
+    try:
+        session_pid.write_text(str(os.getpid()), encoding="ascii")
+        executable = install_dir() / "DeepRiskDashboard" / "DeepRiskDashboard.exe"
+        if not executable.exists():
+            raise FileNotFoundError(f"Dashboard executable not found: {executable}")
+        server = subprocess.Popen([str(executable)], cwd=str(directory), creationflags=WINDOWS_NO_CONSOLE)
+
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            if server.poll() is not None:
+                raise RuntimeError("The dashboard server exited before it became ready.")
+            try:
+                if requests.get(DASHBOARD_URL + "/_stcore/health", timeout=0.5).ok:
+                    break
+            except requests.RequestException:
+                pass
+            time.sleep(0.5)
+        else:
+            raise TimeoutError("The dashboard server did not become ready within 60 seconds.")
+
+        browser = _cockpit_browser()
+        if not browser:
+            raise FileNotFoundError("Microsoft Edge or Google Chrome is required to open the cockpit.")
+        profile = directory / "CockpitBrowserProfile"
+        cockpit = subprocess.Popen([
+            str(browser), f"--app={DASHBOARD_URL}", f"--user-data-dir={profile}",
+            "--no-first-run", "--no-default-browser-check", "--disable-background-mode",
+        ], cwd=str(directory), creationflags=WINDOWS_NO_CONSOLE)
+        browser_pid.write_text(str(cockpit.pid), encoding="ascii")
+
+        while cockpit.poll() is None and server.poll() is None:
+            time.sleep(0.5)
+    except Exception as exc:
+        try:
+            with log_path.open("a", encoding="utf-8") as log:
+                log.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {type(exc).__name__}: {exc}\\n")
+        except OSError:
+            pass
+    finally:
+        if cockpit is not None and cockpit.poll() is None:
+            try:
+                subprocess.run(
+                    [str(Path(os.environ.get("SYSTEMROOT", r"C:\\Windows")) / "System32" / "taskkill.exe"),
+                     "/PID", str(cockpit.pid), "/T", "/F"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10, check=False,
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                cockpit.terminate()
+        if server is not None and server.poll() is None:
+            server.terminate()
+            try:
+                server.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                server.kill()
+        for marker in (session_pid, browser_pid):
+            try:
+                marker.unlink()
+            except OSError:
+                pass
 
 class DeepRiskManager:
     def __init__(self, root):
@@ -76,55 +168,63 @@ class DeepRiskManager:
     def open_dashboard(self):
         self.status.set("Starting your local dashboard…")
         self.root.update_idletasks()
-        try:
-            health = requests.get(DASHBOARD_URL + "/_stcore/health", timeout=0.7)
-            if not health.ok:
-                raise requests.RequestException("Dashboard health endpoint is not ready.")
-        except requests.RequestException:
-            executable = install_dir() / "DeepRiskDashboard" / "DeepRiskDashboard.exe"
-            if not executable.exists():
-                messagebox.showerror("Dashboard not found", "The dashboard files are missing. Run the installer again to repair Deep-Risk.")
-                self.status.set("Dashboard files not found.")
-                return
-            data_dir().mkdir(parents=True, exist_ok=True)
-            try:
-                subprocess.Popen([str(executable)], cwd=str(data_dir()),
-                                 creationflags=WINDOWS_NO_CONSOLE)
-            except OSError as exc:
-                messagebox.showerror("Could not open dashboard", str(exc))
-                self.status.set("Dashboard could not start.")
-                return
-        self.wait_for_dashboard(0)
+        directory = data_dir()
+        directory.mkdir(parents=True, exist_ok=True)
+        session_pid = directory / "dashboard_session.pid"
+        if _pid_is_running(session_pid):
+            self.status.set("Signal City is already running. Close its cockpit window to stop the local server.")
+            return
 
-    def open_cockpit_window(self):
-        candidates = []
-        for root in (os.environ.get("PROGRAMFILES(X86)"), os.environ.get("PROGRAMFILES"), os.environ.get("LOCALAPPDATA")):
-            if root:
-                base = Path(root)
-                candidates.extend([
-                    base / "Microsoft" / "Edge" / "Application" / "msedge.exe",
-                    base / "Google" / "Chrome" / "Application" / "chrome.exe",
-                ])
-        browser = next((path for path in candidates if path.exists()), None)
-        if browser:
-            data_dir().mkdir(parents=True, exist_ok=True)
-            subprocess.Popen([str(browser), f"--app={DASHBOARD_URL}", "--new-window"],
-                             cwd=str(data_dir()), creationflags=WINDOWS_NO_CONSOLE)
-            self.status.set("Signal City opened in its cockpit window.")
+        executable = install_dir() / "DeepRiskDashboard" / "DeepRiskDashboard.exe"
+        if not executable.exists():
+            messagebox.showerror("Dashboard not found", "The dashboard files are missing. Run the installer again to repair Deep-Risk.")
+            self.status.set("Dashboard files not found.")
+            return
+
+        # Stop a server left over by an older version that did not tie the server to the cockpit window.
+        try:
+            if requests.get(DASHBOARD_URL + "/_stcore/health", timeout=0.5).ok:
+                taskkill = Path(os.environ.get("SYSTEMROOT", r"C:\\Windows")) / "System32" / "taskkill.exe"
+                subprocess.run([str(taskkill), "/IM", "DeepRiskDashboard.exe", "/T", "/F"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10, check=False)
+        except (requests.RequestException, OSError, subprocess.TimeoutExpired):
+            pass
+
+        if getattr(sys, "frozen", False):
+            command = [sys.executable, "--dashboard-session"]
         else:
-            webbrowser.open(DASHBOARD_URL, new=1)
-            self.status.set("Signal City opened in your default browser.")
+            command = [sys.executable, str(Path(__file__).resolve()), "--dashboard-session"]
+        try:
+            self.session_process = subprocess.Popen(
+                command, cwd=str(directory), creationflags=WINDOWS_NO_CONSOLE,
+            )
+        except OSError as exc:
+            messagebox.showerror("Could not start dashboard", str(exc))
+            self.status.set("Dashboard could not start.")
+            return
+        self.status.set("Starting Signal City…")
+        self.wait_for_dashboard(0)
 
     def wait_for_dashboard(self, attempt):
         try:
             response = requests.get(DASHBOARD_URL + "/_stcore/health", timeout=0.5)
             if response.ok:
-                self.open_cockpit_window()
+                self.status.set("Signal City is running. Close its cockpit window to stop the local dashboard server.")
                 return
         except requests.RequestException:
             pass
-        if attempt >= 20:
-            self.status.set("Still starting. The dashboard will open when it is ready.")
+        session = getattr(self, "session_process", None)
+        if session is not None and session.poll() is not None:
+            detail = ""
+            try:
+                detail = (data_dir() / "dashboard-session.log").read_text(encoding="utf-8")[-1200:]
+            except OSError:
+                pass
+            self.status.set("Dashboard session stopped. " + (detail.strip() or "Check that Edge or Chrome is installed."))
+            return
+        if attempt >= 60:
+            self.status.set("Still starting. Signal City will open when it is ready.")
+            self.root.after(1000, lambda: self.wait_for_dashboard(attempt + 1))
             return
         self.root.after(500, lambda: self.wait_for_dashboard(attempt + 1))
 
@@ -257,6 +357,9 @@ try {{
             messagebox.showerror("Could not start uninstaller", str(exc))
 
 def main():
+    if "--dashboard-session" in sys.argv[1:]:
+        run_dashboard_session()
+        return
     root = tk.Tk()
     DeepRiskManager(root)
     root.mainloop()
