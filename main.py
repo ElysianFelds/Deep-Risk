@@ -37,8 +37,20 @@ def market_is_open(now_utc: datetime) -> bool:
 
 
 def append_csv(rows: list):
-    file_exists = os.path.exists(config.SIGNAL_LOG_CSV)
-    with open(config.SIGNAL_LOG_CSV, "a", newline="") as f:
+    path = config.SIGNAL_LOG_CSV
+    file_exists = os.path.exists(path)
+    if file_exists:
+        # Convert legacy Windows-code-page logs once, preserving all existing rows.
+        try:
+            with open(path, "r", newline="", encoding="utf-8-sig") as existing:
+                existing.read()
+        except UnicodeDecodeError:
+            with open(path, "r", newline="", encoding="cp1252") as existing:
+                legacy_text = existing.read()
+            with open(path, "w", newline="", encoding="utf-8") as converted:
+                converted.write(legacy_text)
+
+    with open(path, "a", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         if not file_exists:
             writer.writeheader()
