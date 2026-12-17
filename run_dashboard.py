@@ -7,6 +7,8 @@ def main():
     data_dir = Path(os.environ.get("APPDATA", str(Path.home()))) / "DeepRisk" if os.name == "nt" else Path.home() / ".deeprisk"
     data_dir.mkdir(parents=True, exist_ok=True)
     os.chdir(data_dir)
+    # Packaged Streamlit builds may infer development mode; disable it so the fixed local port is accepted.
+    os.environ["STREAMLIT_GLOBAL_DEVELOPMENT_MODE"] = "false"
     app_dir = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
     app_file = app_dir / "dashboard.py"
     sys.argv = [
