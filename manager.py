@@ -1,9 +1,12 @@
 """Deep-Risk desktop control center: open the dashboard, install updates, or uninstall."""
+import base64
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import tkinter as tk
+from tkinter import ttk
 from pathlib import Path
 from tkinter import messagebox
 import webbrowser
@@ -44,7 +47,9 @@ class DeepRiskManager:
 
         self.status = tk.StringVar(value="Your dashboard and settings are stored on this PC.")
         tk.Label(root, textvariable=self.status, bg="#0b101c", fg="#c5cde0",
-                 wraplength=470, justify="center", font=("Segoe UI", 10)).pack(pady=(0, 18))
+                 wraplength=470, justify="center", font=("Segoe UI", 10)).pack(pady=(0, 12))
+        self.progress = ttk.Progressbar(root, mode="indeterminate", length=300)
+        self.buttons = []
 
         self.button("OPEN DASHBOARD", self.open_dashboard, primary=True)
         self.button("CHECK FOR UPDATES", self.check_updates)
@@ -60,11 +65,13 @@ class DeepRiskManager:
     def button(self, label, command, primary=False):
         color = "#123a3d" if primary else "#151e2d"
         border = "#45e4cb" if primary else "#33435d"
-        tk.Button(self.root, text=label, command=command, bg=color, fg="#f2fbff",
-                  activebackground="#21344c", activeforeground="#ffffff",
-                  font=("Segoe UI", 11, "bold"), relief="flat", bd=0,
-                  highlightthickness=1, highlightbackground=border,
-                  cursor="hand2", width=32, height=2).pack(pady=6)
+        button = tk.Button(self.root, text=label, command=command, bg=color, fg="#f2fbff",
+                           activebackground="#21344c", activeforeground="#ffffff",
+                           font=("Segoe UI", 11, "bold"), relief="flat", bd=0,
+                           highlightthickness=1, highlightbackground=border,
+                           cursor="hand2", width=32, height=2)
+        button.pack(pady=6)
+        self.buttons.append(button)
 
     def open_dashboard(self):
         self.status.set("Starting your local dashboard…")
@@ -137,26 +144,87 @@ class DeepRiskManager:
             self.status.set("Could not check for updates.")
 
     def download_and_install(self, url, version):
-        self.status.set(f"Downloading Deep-Risk {version} installer…")
-        self.root.update_idletasks()
+        self.status.set(f"Downloading Deep-Risk {version}…")
+        self.progress.pack(pady=(0, 8))
+        self.progress.start(12)
+        for button in self.buttons:
+            button.configure(state="disabled")
+        threading.Thread(target=self._apply_update, args=(url, version), daemon=True).start()
+
+    @staticmethod
+    def _ps_encoded(value):
+        return base64.b64encode(str(value).encode("utf-16le")).decode("ascii")
+
+    def _apply_update(self, url, version):
+        target = None
+        script_path = None
         try:
-            response = requests.get(url, timeout=60, stream=True)
+            response = requests.get(url, timeout=120, stream=True)
             response.raise_for_status()
-            target = Path(tempfile.gettempdir()) / f"Deep-Risk-Setup-{version}.exe"
+            safe_version = re.sub(r"[^A-Za-z0-9._-]", "_", version) or "latest"
+            target = Path(tempfile.gettempdir()) / f"Deep-Risk-Setup-{safe_version}.exe"
+            total = 0
             with target.open("wb") as output:
                 for block in response.iter_content(chunk_size=1024 * 256):
                     if block:
                         output.write(block)
-            if target.stat().st_size < 100_000:
-                target.unlink(missing_ok=True)
-                raise OSError("The downloaded installer file is incomplete.")
-            subprocess.Popen([str(target)], cwd=str(install_dir()))
-            self.status.set("Installer launched. Follow its prompts to finish updating.")
-            # Exit so the installer can replace the manager files cleanly.
-            self.root.after(500, self.root.destroy)
+                        total += len(block)
+            if total < 100_000:
+                raise OSError("The downloaded update file is incomplete.")
+
+            installer_b64 = self._ps_encoded(target)
+            install_dir_b64 = self._ps_encoded(install_dir())
+            script = f"""$encoding = [System.Text.Encoding]::Unicode
+$installer = $encoding.GetString([Convert]::FromBase64String('{installer_b64}'))
+$installDir = $encoding.GetString([Convert]::FromBase64String('{install_dir_b64}'))
+$manager = Join-Path $installDir 'DeepRiskManager.exe'
+$parentPid = {os.getpid()}
+while (Get-Process -Id $parentPid -ErrorAction SilentlyContinue) {{ Start-Sleep -Milliseconds 300 }}
+try {{
+    $installerProcess = Start-Process -FilePath $installer -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/CLOSEAPPLICATIONS') -Wait -PassThru
+    if ($installerProcess.ExitCode -eq 0) {{
+        Start-Process -FilePath $manager
+    }} else {{
+        Add-Type -AssemblyName System.Windows.Forms
+        [System.Windows.Forms.MessageBox]::Show('The update did not complete. Your existing installation and saved data remain in place.', 'Deep-Risk update', 'OK', 'Warning') | Out-Null
+    }}
+}} catch {{
+    Add-Type -AssemblyName System.Windows.Forms
+    [System.Windows.Forms.MessageBox]::Show('The update could not be applied. Your existing installation and saved data remain in place.', 'Deep-Risk update', 'OK', 'Error') | Out-Null
+}} finally {{
+    Remove-Item -LiteralPath $installer -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
+}}
+"""
+            handle, script_name = tempfile.mkstemp(prefix="DeepRiskUpdater-", suffix=".ps1")
+            os.close(handle)
+            script_path = Path(script_name)
+            script_path.write_text(script, encoding="utf-8")
+            subprocess.Popen(
+                ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", str(script_path)],
+                creationflags=WINDOWS_NO_CONSOLE,
+            )
+            self.root.after(0, self._close_for_update)
         except (requests.RequestException, OSError) as exc:
-            messagebox.showerror("Update download failed", str(exc))
-            self.status.set("Update did not start.")
+            if target and target.exists():
+                target.unlink(missing_ok=True)
+            if script_path and script_path.exists():
+                script_path.unlink(missing_ok=True)
+            self.root.after(0, lambda error=str(exc): self._update_failed(error))
+
+    def _close_for_update(self):
+        self.progress.stop()
+        self.status.set("Applying update. Windows may ask you to approve the update.")
+        self.root.update_idletasks()
+        self.root.destroy()
+
+    def _update_failed(self, error):
+        self.progress.stop()
+        self.progress.pack_forget()
+        for button in self.buttons:
+            button.configure(state="normal")
+        messagebox.showerror("Update could not start", error)
+        self.status.set("Update did not start. Your current version is unchanged.")
 
     def uninstall(self):
         uninstaller = install_dir() / "unins000.exe"
