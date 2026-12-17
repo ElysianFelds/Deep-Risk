@@ -50,7 +50,11 @@ def read_signals():
     if not os.path.exists(path) or os.path.getsize(path) == 0:
         return pd.DataFrame()
     try:
-        df = pd.read_csv(path)
+        try:
+            df = pd.read_csv(path, encoding="utf-8-sig")
+        except UnicodeDecodeError:
+            # Earlier Windows builds wrote CSV using the local Windows code page (often cp1252).
+            df = pd.read_csv(path, encoding="cp1252")
         for col in ("entry", "stop", "target", "suggested_qty", "adx", "bb_width_pct"):
             if col in df:
                 df[col] = pd.to_numeric(df[col], errors="coerce")
