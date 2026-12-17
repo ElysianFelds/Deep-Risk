@@ -76,7 +76,8 @@ def get_paper_account_summary() -> dict:
         try:
             from alpaca.trading.requests import GetOrdersRequest
             from alpaca.trading.enums import QueryOrderStatus
-            order_filter = GetOrdersRequest(status=QueryOrderStatus.ALL, limit=100, direction="desc")
+            from alpaca.common.enums import Sort
+            order_filter = GetOrdersRequest(status=QueryOrderStatus.ALL, limit=100, direction=Sort.DESC)
             orders = client.get_orders(filter=order_filter)
         except Exception as e:
             orders = []
@@ -93,11 +94,11 @@ def get_paper_account_summary() -> dict:
                     "id": str(o.id),
                     "client_order_id": str(o.client_order_id or ""),
                     "symbol": o.symbol,
-                    "side": str(o.side),
+                    "side": str(getattr(o.side, "value", o.side)).upper(),
                     "qty": float(o.qty) if o.qty else 0.0,
                     "filled_qty": float(o.filled_qty) if o.filled_qty else 0.0,
                     "filled_avg_price": float(o.filled_avg_price) if o.filled_avg_price else None,
-                    "status": str(o.status),
+                    "status": str(getattr(o.status, "value", o.status)).upper(),
                     "submitted_at": o.submitted_at.isoformat() if o.submitted_at else None,
                     "filled_at": o.filled_at.isoformat() if o.filled_at else None,
                 }
