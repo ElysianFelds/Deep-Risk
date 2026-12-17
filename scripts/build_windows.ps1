@@ -14,7 +14,7 @@ if ($LASTEXITCODE -ne 0) { throw "Control center packaging failed with exit code
 
 $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
 if (-not $iscc) {
-    $candidates = @("`$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe", "`$env:ProgramFiles\Inno Setup 6\ISCC.exe")
+    $candidates = @((Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"), (Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe"))
     $isccPath = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
     if ($isccPath) { $iscc = Get-Item $isccPath }
 }
