@@ -96,12 +96,30 @@ class DeepRiskManager:
                 return
         self.wait_for_dashboard(0)
 
+    def open_cockpit_window(self):
+        candidates = []
+        for root in (os.environ.get("PROGRAMFILES(X86)"), os.environ.get("PROGRAMFILES"), os.environ.get("LOCALAPPDATA")):
+            if root:
+                base = Path(root)
+                candidates.extend([
+                    base / "Microsoft" / "Edge" / "Application" / "msedge.exe",
+                    base / "Google" / "Chrome" / "Application" / "chrome.exe",
+                ])
+        browser = next((path for path in candidates if path.exists()), None)
+        if browser:
+            data_dir().mkdir(parents=True, exist_ok=True)
+            subprocess.Popen([str(browser), f"--app={DASHBOARD_URL}", "--new-window"],
+                             cwd=str(data_dir()), creationflags=WINDOWS_NO_CONSOLE)
+            self.status.set("Signal City opened in its cockpit window.")
+        else:
+            webbrowser.open(DASHBOARD_URL, new=1)
+            self.status.set("Signal City opened in your default browser.")
+
     def wait_for_dashboard(self, attempt):
         try:
             response = requests.get(DASHBOARD_URL + "/_stcore/health", timeout=0.5)
             if response.ok:
-                webbrowser.open(DASHBOARD_URL)
-                self.status.set("Dashboard is open in your browser.")
+                self.open_cockpit_window()
                 return
         except requests.RequestException:
             pass
